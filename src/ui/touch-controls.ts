@@ -38,6 +38,7 @@ export function createTouchControls(
   const rightOffset = Math.max(20, safeArea.right + 16);
 
   const root = document.createElement('div');
+  root.dataset.gameUi = '1';
   root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:20;';
 
   const pad = createThumbPad(bottomOffset, leftOffset, state);

@@ -1,5 +1,6 @@
 import {
   cloneTuning,
+  DEFAULT_RNG_SEED,
   DEFAULT_TUNING,
   FIXED_DT,
   MAX_FRAME_DT,
@@ -7,9 +8,11 @@ import {
   MIN_FLOOR,
   PLAYER_HITBOX_SCALE,
   PLAYER_VISUAL_RADIUS,
+  RETRY_LOCKOUT_SECONDS,
 } from './constants';
 import { updateDoors } from './doors';
-import { createEventPool, updatePlayer } from './physics';
+import { createEventPool, pushEvent, updatePlayer } from './physics';
+import { clearTrap, createTrapState, updateActiveTrap } from './traps';
 import type { InputState, SimState, TuningConfig } from './types';
 
 const SCRATCH_INPUT: InputState = {
@@ -20,9 +23,25 @@ const SCRATCH_INPUT: InputState = {
   shovePressed: false,
 };
 
-export function createSimState(tuning: TuningConfig = DEFAULT_TUNING): SimState {
+export function createSimState(
+  tuning: TuningConfig = DEFAULT_TUNING,
+  seed: number = DEFAULT_RNG_SEED,
+): SimState {
   return {
+    mode: 'playing',
     floor: MIN_FLOOR,
+    bestFloor: MIN_FLOOR,
+    combo: 0,
+    maxCombo: 0,
+    score: 0,
+    knockoutTimer: 0,
+    lastKoTrap: 'none',
+    wetSlipTimer: 0,
+    lastTrapKind: 'none',
+    trapsCleared: 0,
+    guardPryTotal: 0,
+    blockedTrapTotal: 0,
+    rngState: seed >>> 0,
     elapsed: 0,
     accumulator: 0,
     tickCount: 0,
@@ -32,7 +51,7 @@ export function createSimState(tuning: TuningConfig = DEFAULT_TUNING): SimState 
     slamPulse: 0,
     player: {
       x: 0.5,
-      y: 0.62,
+      y: 0.68,
       vx: 0,
       vy: 0,
       facingX: 0,
@@ -54,14 +73,22 @@ export function createSimState(tuning: TuningConfig = DEFAULT_TUNING): SimState 
       lastSlamStrength: 0,
       closedEarlyCount: 0,
     },
+    trap: createTrapState(),
     tuning: cloneTuning(tuning),
     events: createEventPool(),
     eventCount: 0,
   };
 }
 
-export function resetSimState(state: SimState): void {
+export function resetRun(state: SimState): void {
+  state.mode = 'playing';
   state.floor = MIN_FLOOR;
+  state.combo = 0;
+  state.score = 0;
+  state.knockoutTimer = 0;
+  state.lastKoTrap = 'none';
+  state.wetSlipTimer = 0;
+  state.lastTrapKind = 'none';
   state.elapsed = 0;
   state.accumulator = 0;
   state.tickCount = 0;
@@ -70,7 +97,7 @@ export function resetSimState(state: SimState): void {
   state.dodgeGraceTimer = 0;
   state.slamPulse = 0;
   state.player.x = 0.5;
-  state.player.y = 0.62;
+  state.player.y = 0.68;
   state.player.vx = 0;
   state.player.vy = 0;
   state.player.facingX = 0;
@@ -87,7 +114,8 @@ export function resetSimState(state: SimState): void {
   state.door.slamFlashTimer = 0;
   state.door.lastSlamStrength = 0;
   state.door.closedEarlyCount = 0;
-  state.eventCount = 0;
+  clearTrap(state.trap);
+  pushEvent(state, 'run_retry', 0.4, 0, -1, 0.5, 0.5);
 }
 
 export function stepSimulation(state: SimState, input: InputState, rawDt: number): void {
@@ -98,6 +126,17 @@ export function stepSimulation(state: SimState, input: InputState, rawDt: number
     state.hitStopTimer = Math.max(0, state.hitStopTimer - clampedDt);
     if (input.closePressed) {
       state.closeBufferTimer = state.tuning.closeBufferTime;
+    }
+    return;
+  }
+
+  if (state.mode !== 'playing') {
+    state.knockoutTimer += clampedDt;
+    if (
+      state.knockoutTimer >= RETRY_LOCKOUT_SECONDS &&
+      (input.closePressed || input.shovePressed)
+    ) {
+      resetRun(state);
     }
     return;
   }
@@ -115,9 +154,13 @@ export function stepSimulation(state: SimState, input: InputState, rawDt: number
     state.tickCount += 1;
     updatePlayer(state, SCRATCH_INPUT, FIXED_DT);
     updateDoors(state, SCRATCH_INPUT, FIXED_DT);
+    updateActiveTrap(state, FIXED_DT);
     SCRATCH_INPUT.closePressed = false;
     SCRATCH_INPUT.shovePressed = false;
     state.accumulator -= FIXED_DT;
     steps += 1;
+    if (state.mode !== 'playing') {
+      break;
+    }
   }
 }

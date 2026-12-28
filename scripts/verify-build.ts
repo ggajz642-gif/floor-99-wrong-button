@@ -103,7 +103,8 @@ async function waitForReadyCanvas(page: Page): Promise<void> {
         return false;
       }
       const hasSplash = Array.from(document.body.children).some(
-        (el) => el.id !== 'app' && el.tagName !== 'SCRIPT',
+        (el) =>
+          el.id !== 'app' && el.tagName !== 'SCRIPT' && el.getAttribute('data-game-ui') !== '1',
       );
       return !hasSplash;
     },
@@ -218,7 +219,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < CONTACT_FRAME_COUNT; i += 1) {
       const buf = await page.screenshot();
       contactFrames.push(buf.toString('base64'));
-      await page.waitForTimeout(160);
+      await page.waitForTimeout(280);
     }
 
     const sheetBuf = await buildContactSheet(page, contactFrames);

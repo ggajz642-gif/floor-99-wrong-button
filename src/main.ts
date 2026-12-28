@@ -1,5 +1,5 @@
 import { MAX_FRAME_DT } from './core/constants';
-import { createSimState, stepSimulation } from './core/simulation';
+import { createSimState, resetRun, stepSimulation } from './core/simulation';
 import type { InputState, SimState } from './core/types';
 import { type BridgeAdapter, initializeBridge } from './platform/bridge-adapter';
 import {
@@ -8,8 +8,16 @@ import {
   createCameraShake,
   updateCameraShake,
 } from './render/camera';
+import {
+  clearParticles,
+  createParticlePool,
+  type ParticlePool,
+  spawnParticleBurst,
+  updateParticles,
+} from './render/particles';
 import { renderScene, type ViewportMetrics } from './render/renderer';
 import { createDebugDrawer } from './ui/debug-drawer';
+import { createHud } from './ui/hud';
 import { createKeyboardInput } from './ui/keyboard-input';
 import { createTouchControls } from './ui/touch-controls';
 
@@ -31,7 +39,7 @@ function resizeCanvas(canvas: HTMLCanvasElement, metrics: ViewportMetrics): void
   metrics.dpr = dpr;
 }
 
-function drainSimEvents(state: SimState, camera: CameraShake): void {
+function drainSimEvents(state: SimState, camera: CameraShake, particles: ParticlePool): void {
   for (let i = 0; i < state.eventCount; i += 1) {
     const ev = state.events[i];
     if (!ev) {
@@ -39,8 +47,24 @@ function drainSimEvents(state: SimState, camera: CameraShake): void {
     }
     if (ev.kind === 'door_slam') {
       addCameraTrauma(camera, ev.intensity, ev.dirX, ev.dirY, state.tuning.traumaDecay);
+      spawnParticleBurst(particles, 0.5, 0.04, 14, 'gold', 0.9, 0, 0.45);
+      spawnParticleBurst(particles, 0.5, 0.04, 8, 'spark', 1.15, 0, 0.35);
+    } else if (ev.kind === 'trap_blocked') {
+      spawnParticleBurst(particles, ev.x, ev.y, 16, 'spark', 1.25, 0, 0.4);
+    } else if (ev.kind === 'trap_guard_pry') {
+      addCameraTrauma(camera, ev.intensity, ev.dirX, ev.dirY, state.tuning.traumaDecay);
+      spawnParticleBurst(particles, ev.x, ev.y, 12, 'gold', 1.0, 0, 0.6);
+    } else if (ev.kind === 'wet_slip') {
+      spawnParticleBurst(particles, ev.x, ev.y, 10, 'cyan', 0.72, 0, -0.2);
+    } else if (ev.kind === 'player_ko') {
+      addCameraTrauma(camera, 0.95, 0, 1, state.tuning.traumaDecay);
+      spawnParticleBurst(particles, ev.x, ev.y, 26, 'coral', 1.45, 0, -0.1);
+      spawnParticleBurst(particles, ev.x, ev.y, 14, 'spark', 1.2, 0, -0.2);
     } else if (ev.kind === 'player_bump') {
-      addCameraTrauma(camera, ev.intensity * 0.45, ev.dirX, ev.dirY, state.tuning.traumaDecay);
+      addCameraTrauma(camera, ev.intensity * 0.42, ev.dirX, ev.dirY, state.tuning.traumaDecay);
+      spawnParticleBurst(particles, ev.x, ev.y, 5, 'dust', 0.48, -ev.dirX * 0.5, -ev.dirY * 0.5);
+    } else if (ev.kind === 'run_retry') {
+      clearParticles(particles);
     }
   }
 }
@@ -65,12 +89,17 @@ async function boot(): Promise<void> {
 
   const sim = createSimState();
   const camera = createCameraShake(sim.tuning.traumaDecay);
+  const particles = createParticlePool();
   const keyboard = createKeyboardInput();
   const touch = createTouchControls(
     bridgeAdapter.capabilities.deviceType,
     bridgeAdapter.capabilities.safeArea,
   );
   const debugDrawer = createDebugDrawer(sim);
+  const hud = createHud((): void => {
+    resetRun(sim);
+    clearParticles(particles);
+  });
 
   const frameInput: InputState = {
     moveX: 0,
@@ -98,7 +127,8 @@ async function boot(): Promise<void> {
     onAudioChange(_enabled: boolean): void {},
   });
 
-  renderScene(ctx, metrics, sim, camera, debugDrawer.enabled);
+  renderScene(ctx, metrics, sim, camera, particles, debugDrawer.enabled);
+  hud.update(sim);
   bridgeAdapter.reportLoadingProgress(100);
   await bridgeAdapter.signalGameReady();
 
@@ -123,11 +153,13 @@ async function boot(): Promise<void> {
 
     if (!paused) {
       stepSimulation(sim, frameInput, dt);
-      drainSimEvents(sim, camera);
+      drainSimEvents(sim, camera, particles);
       updateCameraShake(camera, dt);
+      updateParticles(particles, dt);
     }
 
-    renderScene(ctx, metrics, sim, camera, debugDrawer.enabled);
+    renderScene(ctx, metrics, sim, camera, particles, debugDrawer.enabled);
+    hud.update(sim);
     debugDrawer.updateTelemetry(sim, fpsEstimate);
     window.requestAnimationFrame(tick);
   };

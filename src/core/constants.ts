@@ -20,6 +20,16 @@ export const SHOVE_COOLDOWN = 0.38;
 export const SHOVE_IMPULSE = 1.65;
 export const SLAM_FLASH_DURATION = 0.22;
 export const MAX_EVENTS_PER_STEP = 16;
+export const WET_SLIP_DURATION = 4.0;
+export const RETRY_LOCKOUT_SECONDS = 0.18;
+export const KO_HIT_STOP_SECONDS = 0.075;
+export const DEFAULT_RNG_SEED = 0x5f3759df;
+export const CART_RADIUS = 0.092;
+export const GUARD_PRY_OPEN_TARGET = 0.62;
+export const GUARD_PRY_COOLDOWN = 0.14;
+export const GUARD_REACH_RATE = 0.42;
+export const PUDDLE_HALF_W = 0.28;
+export const PUDDLE_HALF_H = 0.22;
 
 export const DEFAULT_TUNING: TuningConfig = {
   moveAccel: 9.8,

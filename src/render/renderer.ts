@@ -7,6 +7,8 @@ import {
   drawControlColumn,
 } from './cabin-draw';
 import type { CameraShake } from './camera';
+import { type ParticlePool, renderParticles } from './particles';
+import { drawActiveTrap, drawTrapTelegraph } from './trap-draw';
 
 export interface ViewportMetrics {
   width: number;
@@ -77,8 +79,14 @@ function drawPlayer(
   );
   ctx.fill();
 
-  if (snap.player.shoveTimer > 0) {
-    ctx.strokeStyle = 'rgba(77, 208, 225, 0.8)';
+  if (snap.wetSlipTimer > 0) {
+    ctx.strokeStyle = 'rgba(38, 198, 218, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(px, py, baseRadius * 1.24, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (snap.player.shoveTimer > 0) {
+    ctx.strokeStyle = 'rgba(255, 213, 79, 0.85)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(px, py, baseRadius * 1.24, 0, Math.PI * 2);
@@ -87,11 +95,11 @@ function drawPlayer(
 
   ctx.save();
   ctx.translate(px, py);
-  const tilt = snap.player.vx * 0.14;
-  ctx.rotate(tilt);
+  const slipWobble = snap.wetSlipTimer > 0 ? Math.sin(snap.elapsed * 22) * 0.14 : 0;
+  ctx.rotate(snap.player.vx * 0.14 + slipWobble);
   ctx.scale(snap.player.scaleX, snap.player.scaleY);
 
-  ctx.fillStyle = '#e6513e';
+  ctx.fillStyle = snap.mode === 'knocked_out' ? '#7f8c8d' : '#e6513e';
   ctx.strokeStyle = '#182429';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -138,6 +146,7 @@ export function renderScene(
   metrics: ViewportMetrics,
   snap: SimSnapshot,
   camera: CameraShake,
+  particles: ParticlePool,
   showDebug: boolean,
 ): void {
   const { width, height, dpr } = metrics;
@@ -155,9 +164,18 @@ export function renderScene(
 
   drawCabinFrameAndDoors(ctx, layout, snap);
   drawTerrazzoFloor(ctx, layout);
+  drawTrapTelegraph(ctx, layout, snap);
+  drawActiveTrap(ctx, layout, snap);
   drawControlColumn(ctx, layout, snap);
   drawPlayer(ctx, layout, snap, showDebug);
+  renderParticles(ctx, particles, layout.floorX, layout.floorY, layout.floorW, layout.floorH);
 
   ctx.restore();
+
+  if (snap.mode === 'knocked_out' && snap.knockoutTimer < 0.25) {
+    ctx.fillStyle = `rgba(229, 57, 53, ${((0.25 - snap.knockoutTimer) * 1.1).toFixed(2)})`;
+    ctx.fillRect(0, 0, width, height);
+  }
+
   ctx.restore();
 }

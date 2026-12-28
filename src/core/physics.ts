@@ -14,7 +14,7 @@ import type { InputState, SimEvent, SimEventKind, SimState } from './types';
 export function createEventPool(): SimEvent[] {
   const pool: SimEvent[] = [];
   for (let i = 0; i < MAX_EVENTS_PER_STEP; i += 1) {
-    pool.push({ kind: 'none', intensity: 0, dirX: 0, dirY: 0 });
+    pool.push({ kind: 'none', intensity: 0, dirX: 0, dirY: 0, x: 0.5, y: 0.5 });
   }
   return pool;
 }
@@ -25,6 +25,8 @@ export function pushEvent(
   intensity: number,
   dirX: number,
   dirY: number,
+  x = state.player.x,
+  y = state.player.y,
 ): void {
   const slot = state.events[state.eventCount];
   if (!slot) {
@@ -34,6 +36,8 @@ export function pushEvent(
   slot.intensity = intensity;
   slot.dirX = dirX;
   slot.dirY = dirY;
+  slot.x = x;
+  slot.y = y;
   state.eventCount += 1;
 }
 
@@ -71,7 +75,7 @@ function clampToCabin(state: SimState): void {
 
   if (bumpedX !== 0 || bumpedY !== 0) {
     triggerSquash(state, Math.min(0.86, state.tuning.squashTargetY + 0.08));
-    pushEvent(state, 'player_bump', 0.25, bumpedX, bumpedY);
+    pushEvent(state, 'player_bump', 0.25, bumpedX, bumpedY, player.x, player.y);
   }
 }
 
@@ -79,19 +83,30 @@ export function updatePlayer(state: SimState, input: InputState, dt: number): vo
   const player = state.player;
   const tuning = state.tuning;
 
-  let len = Math.hypot(input.moveX, input.moveY);
-  const nx = len > 1 ? input.moveX / len : input.moveX;
-  const ny = len > 1 ? input.moveY / len : input.moveY;
-  if (len > 0.12) {
-    len = Math.max(len, 0.001);
-    player.facingX = input.moveX / len;
-    player.facingY = input.moveY / len;
+  if (state.wetSlipTimer > 0) {
+    state.wetSlipTimer = Math.max(0, state.wetSlipTimer - dt);
   }
 
-  player.vx += nx * tuning.moveAccel * dt;
-  player.vy += ny * tuning.moveAccel * dt;
+  const isSlipping = state.wetSlipTimer > 0;
+  const inputScale = isSlipping ? -0.78 : 1;
+  const rawX = input.moveX * inputScale;
+  const rawY = input.moveY * inputScale;
 
-  const damping = Math.exp(-tuning.friction * dt);
+  let len = Math.hypot(rawX, rawY);
+  const nx = len > 1 ? rawX / len : rawX;
+  const ny = len > 1 ? rawY / len : rawY;
+  if (len > 0.12) {
+    len = Math.max(len, 0.001);
+    player.facingX = rawX / len;
+    player.facingY = rawY / len;
+  }
+
+  const accel = isSlipping ? tuning.moveAccel * 0.72 : tuning.moveAccel;
+  player.vx += nx * accel * dt;
+  player.vy += ny * accel * dt;
+
+  const friction = isSlipping ? tuning.friction * 0.14 : tuning.friction;
+  const damping = Math.exp(-friction * dt);
   if (Math.abs(nx) < 0.05) {
     player.vx *= damping;
   }
@@ -112,7 +127,7 @@ export function updatePlayer(state: SimState, input: InputState, dt: number): vo
     player.shoveCooldown = SHOVE_COOLDOWN;
     state.dodgeGraceTimer = DODGE_GRACE_SECONDS;
     triggerSquash(state, tuning.squashTargetY);
-    pushEvent(state, 'player_bump', 0.35, player.facingX, player.facingY);
+    pushEvent(state, 'player_bump', 0.35, player.facingX, player.facingY, player.x, player.y);
   }
 
   const speed = Math.hypot(player.vx, player.vy);

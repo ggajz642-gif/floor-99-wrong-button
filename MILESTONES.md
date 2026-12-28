@@ -10,7 +10,7 @@ Execute milestones strictly in order. Never start Milestone N+1 until Milestone 
   - Lock `src/core/types.ts` and `src/core/constants.ts`.
   - Implement pure fixed-timestep cabin movement, brass door open/close state machine, `120 ms` input buffer, `50 ms` door-slam hit-stop, and `?debug=1` live slider drawer with Copy JSON.
   - **Exit Gate (Human Thumb-Test #1):** Moving and slamming the door feels snappy and weighty on phone at locked 60 FPS.
-- [ ] **M3 — First 3 Kishōtenketsu Traps & Instant Retry (Days 3–4)**
+- [x] **M3 — First 3 Kishōtenketsu Traps & Instant Retry (Days 3–4)**
   - Implement Zone 1 traps (*Rogue Shopping Cart*, *Wet Floor Slip*, *Impatient Security Guard*), 0.8s door-peek telegraphs, trauma camera shake, object-pooled spark/dust particles, and `< 0.5s` instant retry.
   - Add `scripts/sim-bot.ts` to run 1,000 headless rounds in CI (0 soft-locks).
   - **Exit Gate:** 12-frame `.verify/contact-sheet.png` passes visual readability audit; bot telemetry shows smooth survival curve.

@@ -24,6 +24,7 @@ export function createDebugDrawer(state: SimState): DebugDrawerHandle {
   }
 
   const wrap = document.createElement('div');
+  wrap.dataset.gameUi = '1';
   wrap.style.cssText =
     'position:fixed;top:12px;right:12px;z-index:40;font-family:monospace;' +
     'color:#f4f7f5;display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
