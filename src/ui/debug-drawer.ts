@@ -23,7 +23,7 @@ export function createDebugDrawer(state: SimState, isTouchMode = false): DebugDr
     };
   }
 
-  const rightOffset = isTouchMode ? 76 : 64;
+  const rightOffset = isTouchMode ? 140 : 116;
   const wrap = document.createElement('div');
   wrap.dataset.gameUi = '1';
   wrap.style.cssText =

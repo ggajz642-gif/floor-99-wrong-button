@@ -115,6 +115,7 @@ export interface SimState {
   guardPryTotal: number;
   blockedTrapTotal: number;
   brakeSavesTotal: number;
+  cableSaveUsed: boolean;
   rngState: number;
   elapsed: number;
   accumulator: number;
@@ -143,6 +144,7 @@ export interface SimSnapshot {
   readonly lastKoTrap: TrapKind;
   readonly wetSlipTimer: number;
   readonly buttonsSwapped: boolean;
+  readonly cableSaveUsed: boolean;
   readonly elapsed: number;
   readonly tickCount: number;
   readonly hitStopTimer: number;

@@ -9,6 +9,13 @@ import bridge, {
   type SafeAreaInsets,
   VISIBILITY_STATE,
 } from '@playgama/bridge';
+import { createDefaultSave, type SaveData } from '../core/progression';
+import {
+  loadSaveFromBridge,
+  persistSaveToBridge,
+  showNaturalInterstitial,
+  showRewardedCableSave,
+} from './bridge-storage';
 
 export interface PlatformEventHandlers {
   readonly onPauseChange: (paused: boolean) => void;
@@ -32,6 +39,10 @@ export interface BridgeAdapter {
   readonly capabilities: BridgeCapabilities;
   reportLoadingProgress(percent: number): void;
   signalGameReady(): Promise<void>;
+  loadSave(dayIndex: number): Promise<SaveData>;
+  saveProgress(save: SaveData): Promise<void>;
+  showInterstitial(): void;
+  showRewardedSave(): Promise<boolean>;
   isPaused(): boolean;
   isAudioEnabled(): boolean;
   subscribe(handlers: PlatformEventHandlers): () => void;
@@ -45,9 +56,7 @@ const DEFAULT_SAFE_AREA: SafeAreaInsets = {
 };
 
 function clampPercent(value: number): number {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
+  if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
@@ -70,14 +79,14 @@ function createFallbackAdapter(): BridgeAdapter {
   return {
     isLiveBridge: false,
     capabilities,
-    reportLoadingProgress(_percent: number): void {},
-    async signalGameReady(): Promise<void> {},
-    isPaused(): boolean {
-      return paused;
-    },
-    isAudioEnabled(): boolean {
-      return audioEnabled;
-    },
+    reportLoadingProgress: () => {},
+    signalGameReady: async () => {},
+    loadSave: async (dayIndex: number) => createDefaultSave(dayIndex),
+    saveProgress: async () => {},
+    showInterstitial: () => {},
+    showRewardedSave: async () => false,
+    isPaused: () => paused,
+    isAudioEnabled: () => audioEnabled,
     subscribe(handlers: PlatformEventHandlers): () => void {
       const handleVisibility = (): void => {
         paused = document.visibilityState === 'hidden';
@@ -85,9 +94,7 @@ function createFallbackAdapter(): BridgeAdapter {
         handlers.onAudioChange(!paused && audioEnabled);
       };
       document.addEventListener('visibilitychange', handleVisibility);
-      return (): void => {
-        document.removeEventListener('visibilitychange', handleVisibility);
-      };
+      return (): void => document.removeEventListener('visibilitychange', handleVisibility);
     },
   };
 }
@@ -119,11 +126,21 @@ function createLiveAdapter(): BridgeAdapter {
       bridge.setGameLoadingProgress(clampPercent(percent));
     },
     async signalGameReady(): Promise<void> {
-      if (readySent) {
-        return;
-      }
+      if (readySent) return;
       readySent = true;
       await bridge.platform.sendMessage(PLATFORM_MESSAGE.GAME_READY);
+    },
+    loadSave(dayIndex: number): Promise<SaveData> {
+      return loadSaveFromBridge(dayIndex);
+    },
+    saveProgress(save: SaveData): Promise<void> {
+      return persistSaveToBridge(save);
+    },
+    showInterstitial(): void {
+      showNaturalInterstitial();
+    },
+    showRewardedSave(): Promise<boolean> {
+      return showRewardedCableSave();
     },
     isPaused(): boolean {
       return computePaused();
@@ -136,12 +153,8 @@ function createLiveAdapter(): BridgeAdapter {
         handlers.onPauseChange(computePaused());
         handlers.onAudioChange(computeAudio());
       };
-      const onPauseState = (): void => {
-        emit();
-      };
-      const onAudioState = (): void => {
-        handlers.onAudioChange(computeAudio());
-      };
+      const onPauseState = (): void => emit();
+      const onAudioState = (): void => handlers.onAudioChange(computeAudio());
       const onVisibilityState = (state: unknown): void => {
         tabHidden = state === VISIBILITY_STATE.HIDDEN;
         emit();

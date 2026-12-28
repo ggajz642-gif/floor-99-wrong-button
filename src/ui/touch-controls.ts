@@ -16,6 +16,7 @@ export function isTouchDeviceType(deviceType: DeviceType): boolean {
 export function createTouchControls(
   deviceType: DeviceType,
   safeArea: SafeAreaInsets,
+  closeLabel = 'CLOSE',
 ): TouchControlsHandle {
   const state: TouchInputState = {
     moveX: 0,
@@ -46,8 +47,8 @@ export function createTouchControls(
 
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
-  closeBtn.setAttribute('aria-label', 'Close Door');
-  closeBtn.innerHTML = `${CLOSE_SVG}<span style="font-size:10px;font-weight:800;letter-spacing:0.06em;">CLOSE</span>`;
+  closeBtn.setAttribute('aria-label', closeLabel);
+  closeBtn.innerHTML = `${CLOSE_SVG}<span style="font-size:9px;font-weight:800;letter-spacing:0.04em;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${closeLabel}</span>`;
   closeBtn.style.cssText =
     `position:fixed;right:${rightOffset}px;bottom:${bottomOffset}px;` +
     'width:82px;height:82px;border-radius:999px;border:3px solid #fff5f5;' +

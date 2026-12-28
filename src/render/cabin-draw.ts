@@ -1,3 +1,4 @@
+import { type CabinSkinId, SKIN_STOPS } from '../core/progression';
 import type { SimSnapshot } from '../core/types';
 import type { ZonePalette } from './zones';
 
@@ -52,13 +53,14 @@ export function drawCabinFrameAndDoors(
   layout: CabinLayout,
   snap: SimSnapshot,
   palette: ZonePalette,
+  selectedSkin: CabinSkinId = 'brass_90s',
 ): void {
   const { cabinX, cabinY, cabinW, cabinH, floorX, floorY, floorW, headerH } = layout;
 
   ctx.fillStyle = 'rgba(20, 32, 36, 0.24)';
   ctx.fillRect(cabinX + 12, cabinY + 16, cabinW, cabinH);
 
-  const stops = palette.cabinStops;
+  const stops = SKIN_STOPS[selectedSkin] ?? palette.cabinStops;
   const brass = ctx.createLinearGradient(cabinX, cabinY, cabinX + cabinW, cabinY);
   brass.addColorStop(0, stops[0]);
   brass.addColorStop(0.2, stops[1]);

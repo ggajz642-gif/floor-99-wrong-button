@@ -46,6 +46,7 @@ export function createSimState(
     guardPryTotal: 0,
     blockedTrapTotal: 0,
     brakeSavesTotal: 0,
+    cableSaveUsed: false,
     rngState: seed >>> 0,
     elapsed: 0,
     accumulator: 0,
@@ -96,6 +97,8 @@ export function resetRun(state: SimState): void {
   state.wetSlipTimer = 0;
   state.buttonsSwapped = false;
   state.lastTrapKind = 'none';
+  state.blockedTrapTotal = 0;
+  state.cableSaveUsed = false;
   state.elapsed = 0;
   state.accumulator = 0;
   state.tickCount = 0;
@@ -123,6 +126,29 @@ export function resetRun(state: SimState): void {
   state.door.closedEarlyCount = 0;
   clearTrap(state.trap);
   pushEvent(state, 'run_retry', 0.4, 0, -1, 0.5, 0.5);
+}
+
+export function emergencyCableSave(state: SimState): boolean {
+  if (state.mode !== 'knocked_out' || state.cableSaveUsed) {
+    return false;
+  }
+  state.cableSaveUsed = true;
+  state.mode = 'playing';
+  state.knockoutTimer = 0;
+  state.wetSlipTimer = 0;
+  state.buttonsSwapped = false;
+  state.hitStopTimer = 0.06;
+  state.player.x = 0.5;
+  state.player.y = 0.7;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.door.phase = 'closed';
+  state.door.openAmount = 0;
+  state.door.phaseTimer = 0;
+  state.door.cooldownTimer = 0;
+  clearTrap(state.trap);
+  pushEvent(state, 'brake_saved', 0.85, 0, -1, 0.5, 0.5);
+  return true;
 }
 
 export function stepSimulation(state: SimState, input: InputState, rawDt: number): void {

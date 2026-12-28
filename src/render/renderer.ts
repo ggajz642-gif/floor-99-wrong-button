@@ -152,6 +152,7 @@ export function renderScene(
   camera: CameraShake,
   particles: ParticlePool,
   showDebug: boolean,
+  selectedSkin: 'brass_90s' | 'arcade_neon' | 'golden_vip' = 'brass_90s',
 ): void {
   const { width, height, dpr } = metrics;
   const layout = computeCabinLayout(width, height);
@@ -167,7 +168,7 @@ export function renderScene(
   ctx.rotate(camera.rotation);
   ctx.translate(-width * 0.5, -height * 0.5);
 
-  drawCabinFrameAndDoors(ctx, layout, snap, palette);
+  drawCabinFrameAndDoors(ctx, layout, snap, palette, selectedSkin);
   drawZoneFloor(ctx, layout, palette);
   drawTrapTelegraph(ctx, layout, snap);
   drawActiveTrap(ctx, layout, snap);
