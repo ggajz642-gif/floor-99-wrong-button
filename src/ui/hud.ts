@@ -79,10 +79,9 @@ export function createHud(options: HudOptions): HudHandle {
   const onMuteClick = (): void => setMutedVisual(options.onToggleMute());
   muteBtn.addEventListener('click', onMuteClick);
 
-  const trapTop = options.isTouchMode ? 76 : 12;
   const trapBadge = makeBadge();
   trapBadge.dataset.hudItem = 'trap';
-  trapBadge.style.cssText += `position:fixed;top:${trapTop}px;left:50%;transform:translateX(-50%);display:none;`;
+  trapBadge.style.cssText += 'position:fixed;left:50%;transform:translateX(-50%);display:none;';
 
   const overlay = document.createElement('div');
   overlay.style.cssText =
