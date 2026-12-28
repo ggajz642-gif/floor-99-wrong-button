@@ -1,20 +1,11 @@
+import { drainSimEvents } from './app-events';
+import { createSoundManager } from './audio/sound-manager';
 import { MAX_FRAME_DT } from './core/constants';
 import { createSimState, resetRun, stepSimulation } from './core/simulation';
-import type { InputState, SimState } from './core/types';
+import type { InputState } from './core/types';
 import { type BridgeAdapter, initializeBridge } from './platform/bridge-adapter';
-import {
-  addCameraTrauma,
-  type CameraShake,
-  createCameraShake,
-  updateCameraShake,
-} from './render/camera';
-import {
-  clearParticles,
-  createParticlePool,
-  type ParticlePool,
-  spawnParticleBurst,
-  updateParticles,
-} from './render/particles';
+import { createCameraShake, updateCameraShake } from './render/camera';
+import { clearParticles, createParticlePool, updateParticles } from './render/particles';
 import { renderScene, type ViewportMetrics } from './render/renderer';
 import { createDebugDrawer } from './ui/debug-drawer';
 import { createHud } from './ui/hud';
@@ -39,39 +30,9 @@ function resizeCanvas(canvas: HTMLCanvasElement, metrics: ViewportMetrics): void
   metrics.dpr = dpr;
 }
 
-function drainSimEvents(state: SimState, camera: CameraShake, particles: ParticlePool): void {
-  for (let i = 0; i < state.eventCount; i += 1) {
-    const ev = state.events[i];
-    if (!ev) {
-      continue;
-    }
-    if (ev.kind === 'door_slam') {
-      addCameraTrauma(camera, ev.intensity, ev.dirX, ev.dirY, state.tuning.traumaDecay);
-      spawnParticleBurst(particles, 0.5, 0.04, 14, 'gold', 0.9, 0, 0.45);
-      spawnParticleBurst(particles, 0.5, 0.04, 8, 'spark', 1.15, 0, 0.35);
-    } else if (ev.kind === 'trap_blocked') {
-      spawnParticleBurst(particles, ev.x, ev.y, 16, 'spark', 1.25, 0, 0.4);
-    } else if (ev.kind === 'trap_guard_pry') {
-      addCameraTrauma(camera, ev.intensity, ev.dirX, ev.dirY, state.tuning.traumaDecay);
-      spawnParticleBurst(particles, ev.x, ev.y, 12, 'gold', 1.0, 0, 0.6);
-    } else if (ev.kind === 'wet_slip') {
-      spawnParticleBurst(particles, ev.x, ev.y, 10, 'cyan', 0.72, 0, -0.2);
-    } else if (ev.kind === 'player_ko') {
-      addCameraTrauma(camera, 0.95, 0, 1, state.tuning.traumaDecay);
-      spawnParticleBurst(particles, ev.x, ev.y, 26, 'coral', 1.45, 0, -0.1);
-      spawnParticleBurst(particles, ev.x, ev.y, 14, 'spark', 1.2, 0, -0.2);
-    } else if (ev.kind === 'player_bump') {
-      addCameraTrauma(camera, ev.intensity * 0.42, ev.dirX, ev.dirY, state.tuning.traumaDecay);
-      spawnParticleBurst(particles, ev.x, ev.y, 5, 'dust', 0.48, -ev.dirX * 0.5, -ev.dirY * 0.5);
-    } else if (ev.kind === 'run_retry') {
-      clearParticles(particles);
-    }
-  }
-}
-
 async function boot(): Promise<void> {
   const bridgeAdapter: BridgeAdapter = await initializeBridge();
-  bridgeAdapter.reportLoadingProgress(40);
+  bridgeAdapter.reportLoadingProgress(30);
 
   const canvasElement = document.getElementById('game-canvas');
   if (!(canvasElement instanceof HTMLCanvasElement)) {
@@ -85,6 +46,9 @@ async function boot(): Promise<void> {
 
   const metrics: ViewportMetrics = { width: 1, height: 1, dpr: 1 };
   resizeCanvas(canvasElement, metrics);
+
+  const soundManager = createSoundManager(bridgeAdapter.isAudioEnabled());
+  await soundManager.loadManifest();
   bridgeAdapter.reportLoadingProgress(75);
 
   const sim = createSimState();
@@ -95,10 +59,17 @@ async function boot(): Promise<void> {
     bridgeAdapter.capabilities.deviceType,
     bridgeAdapter.capabilities.safeArea,
   );
-  const debugDrawer = createDebugDrawer(sim);
-  const hud = createHud((): void => {
-    resetRun(sim);
-    clearParticles(particles);
+  const debugDrawer = createDebugDrawer(sim, touch.isTouchMode);
+  const hud = createHud({
+    isTouchMode: touch.isTouchMode,
+    initialMuted: soundManager.isUserMuted(),
+    onRetry(): void {
+      resetRun(sim);
+      clearParticles(particles);
+    },
+    onToggleMute(): boolean {
+      return soundManager.toggleUserMute();
+    },
   });
 
   const frameInput: InputState = {
@@ -124,7 +95,9 @@ async function boot(): Promise<void> {
         lastTimestamp = performance.now();
       }
     },
-    onAudioChange(_enabled: boolean): void {},
+    onAudioChange(enabled: boolean): void {
+      soundManager.setPlatformAudioEnabled(enabled);
+    },
   });
 
   renderScene(ctx, metrics, sim, camera, particles, debugDrawer.enabled);
@@ -136,7 +109,6 @@ async function boot(): Promise<void> {
     const rawDt = Math.max(0, (now - lastTimestamp) / 1000);
     lastTimestamp = now;
     const dt = Math.min(MAX_FRAME_DT, rawDt);
-
     if (rawDt > 0.001) {
       fpsEstimate += (1 / rawDt - fpsEstimate) * 0.1;
     }
@@ -153,7 +125,11 @@ async function boot(): Promise<void> {
 
     if (!paused) {
       stepSimulation(sim, frameInput, dt);
-      drainSimEvents(sim, camera, particles);
+      drainSimEvents(sim, camera, particles, soundManager);
+      const dangerActive =
+        sim.mode === 'playing' &&
+        (sim.door.phase === 'peeking' || (sim.door.phase === 'open' && !sim.trap.blocked));
+      soundManager.setDangerDucking(dangerActive);
       updateCameraShake(camera, dt);
       updateParticles(particles, dt);
     }

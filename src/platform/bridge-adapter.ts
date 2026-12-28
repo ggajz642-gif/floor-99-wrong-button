@@ -2,8 +2,10 @@ import bridge, {
   DEVICE_TYPE,
   type DeviceType,
   EVENT_NAME,
+  INTERSTITIAL_STATE,
   LEADERBOARD_TYPE,
   PLATFORM_MESSAGE,
+  REWARDED_STATE,
   type SafeAreaInsets,
   VISIBILITY_STATE,
 } from '@playgama/bridge';
@@ -93,6 +95,7 @@ function createFallbackAdapter(): BridgeAdapter {
 function createLiveAdapter(): BridgeAdapter {
   let readySent = false;
   let tabHidden = false;
+  let adActive = false;
 
   const capabilities: BridgeCapabilities = {
     platformId: bridge.platform.id,
@@ -106,7 +109,7 @@ function createLiveAdapter(): BridgeAdapter {
     safeArea: bridge.device.safeArea,
   };
 
-  const computePaused = (): boolean => tabHidden || bridge.platform.isPaused;
+  const computePaused = (): boolean => tabHidden || adActive || bridge.platform.isPaused;
   const computeAudio = (): boolean => !computePaused() && bridge.platform.isAudioEnabled;
 
   return {
@@ -129,27 +132,41 @@ function createLiveAdapter(): BridgeAdapter {
       return computeAudio();
     },
     subscribe(handlers: PlatformEventHandlers): () => void {
-      const onPauseState = (paused: unknown): void => {
-        handlers.onPauseChange(Boolean(paused) || tabHidden);
-        handlers.onAudioChange(!(Boolean(paused) || tabHidden) && bridge.platform.isAudioEnabled);
+      const emit = (): void => {
+        handlers.onPauseChange(computePaused());
+        handlers.onAudioChange(computeAudio());
       };
-      const onAudioState = (enabled: unknown): void => {
-        handlers.onAudioChange(!computePaused() && Boolean(enabled));
+      const onPauseState = (): void => {
+        emit();
+      };
+      const onAudioState = (): void => {
+        handlers.onAudioChange(computeAudio());
       };
       const onVisibilityState = (state: unknown): void => {
         tabHidden = state === VISIBILITY_STATE.HIDDEN;
-        handlers.onPauseChange(computePaused());
-        handlers.onAudioChange(computeAudio());
+        emit();
+      };
+      const onInterstitial = (state: unknown): void => {
+        adActive = state === INTERSTITIAL_STATE.LOADING || state === INTERSTITIAL_STATE.OPENED;
+        emit();
+      };
+      const onRewarded = (state: unknown): void => {
+        adActive = state === REWARDED_STATE.LOADING || state === REWARDED_STATE.OPENED;
+        emit();
       };
 
       bridge.platform.on(EVENT_NAME.PAUSE_STATE_CHANGED, onPauseState);
       bridge.platform.on(EVENT_NAME.AUDIO_STATE_CHANGED, onAudioState);
       bridge.platform.on(EVENT_NAME.VISIBILITY_STATE_CHANGED, onVisibilityState);
+      bridge.advertisement.on(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onInterstitial);
+      bridge.advertisement.on(EVENT_NAME.REWARDED_STATE_CHANGED, onRewarded);
 
       return (): void => {
         bridge.platform.off(EVENT_NAME.PAUSE_STATE_CHANGED, onPauseState);
         bridge.platform.off(EVENT_NAME.AUDIO_STATE_CHANGED, onAudioState);
         bridge.platform.off(EVENT_NAME.VISIBILITY_STATE_CHANGED, onVisibilityState);
+        bridge.advertisement.off(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onInterstitial);
+        bridge.advertisement.off(EVENT_NAME.REWARDED_STATE_CHANGED, onRewarded);
       };
     },
   };

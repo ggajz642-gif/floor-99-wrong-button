@@ -60,8 +60,8 @@ export function createTouchControls(
   dashBtn.setAttribute('aria-label', 'Dash');
   dashBtn.innerHTML = DASH_SVG;
   dashBtn.style.cssText =
-    `position:fixed;right:${rightOffset + 92}px;bottom:${bottomOffset + 6}px;` +
-    'width:56px;height:56px;border-radius:999px;border:2px solid #182429;' +
+    `position:fixed;right:${rightOffset + 96}px;bottom:${bottomOffset + 12}px;` +
+    'width:58px;height:58px;border-radius:999px;border:2px solid #182429;' +
     'background:#f6b93b;display:flex;align-items:center;justify-content:center;' +
     'pointer-events:auto;touch-action:none;box-shadow:0 4px 12px rgba(0,0,0,0.28);';
 

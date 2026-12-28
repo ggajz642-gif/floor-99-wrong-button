@@ -1,38 +1,25 @@
 import type { SimSnapshot, TrapKind } from '../core/types';
+import {
+  COMBO_SVG,
+  FLOOR_SVG,
+  SOUND_OFF_SVG,
+  SOUND_ON_SVG,
+  TRAP_LABELS,
+  TRAP_SVGS,
+} from './hud-icons';
+
+export interface HudOptions {
+  readonly isTouchMode: boolean;
+  readonly initialMuted: boolean;
+  readonly onRetry: () => void;
+  readonly onToggleMute: () => boolean;
+}
 
 export interface HudHandle {
   update(snap: SimSnapshot): void;
+  setMuted(muted: boolean): void;
   destroy(): void;
 }
-
-const FLOOR_SVG =
-  '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">' +
-  '<rect x="3" y="2" width="14" height="16" rx="2" fill="none" stroke="#f2d38a" stroke-width="1.8"/>' +
-  '<path d="M10 6v8M7 9l3-3 3 3" fill="none" stroke="#f2d38a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-const COMBO_SVG =
-  '<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">' +
-  '<path d="M11 2 4 11h5l-1 7 8-10h-5l0-6Z" fill="#ffca28" stroke="#162126" stroke-width="1.2" stroke-linejoin="round"/></svg>';
-
-const TRAP_SVGS: Record<Exclude<TrapKind, 'none'>, string> = {
-  shopping_cart:
-    '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">' +
-    '<path d="M2 4h2l2 8h9l2-6H6" fill="none" stroke="#ff5252" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
-    '<circle cx="8" cy="16" r="1.6" fill="#ff5252"/><circle cx="14" cy="16" r="1.6" fill="#ff5252"/></svg>',
-  wet_floor:
-    '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">' +
-    '<path d="M10 3c-2.5 3.6-5 6.3-5 9a5 5 0 0 0 10 0c0-2.7-2.5-5.4-5-9Z" fill="#26c6da"/></svg>',
-  security_guard:
-    '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">' +
-    '<path d="M10 2 4 4.5v5C4 14 6.6 17 10 18c3.4-1 6-4 6-8.5v-5L10 2Z" fill="none" stroke="#ffca28" stroke-width="1.8" stroke-linejoin="round"/>' +
-    '<path d="M10 6v4m0 2.5v.5" stroke="#ffca28" stroke-width="1.8" stroke-linecap="round"/></svg>',
-};
-
-const TRAP_LABELS: Record<Exclude<TrapKind, 'none'>, string> = {
-  shopping_cart: 'CART',
-  wet_floor: 'SLIP',
-  security_guard: '2X CLOSE',
-};
 
 function makeBadge(): HTMLDivElement {
   const el = document.createElement('div');
@@ -43,14 +30,15 @@ function makeBadge(): HTMLDivElement {
   return el;
 }
 
-export function createHud(onRetry: () => void): HudHandle {
+export function createHud(options: HudOptions): HudHandle {
   const root = document.createElement('div');
   root.dataset.gameUi = '1';
   root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:15;';
 
   const topLeft = document.createElement('div');
+  topLeft.dataset.hudItem = 'status';
   topLeft.style.cssText =
-    'position:fixed;top:12px;left:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+    'position:fixed;top:12px;left:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
 
   const floorBadge = makeBadge();
   const floorText = document.createElement('span');
@@ -68,12 +56,34 @@ export function createHud(onRetry: () => void): HudHandle {
   bestBadge.style.borderColor = 'rgba(232,196,122,0.55)';
   const bestText = document.createElement('span');
   bestBadge.appendChild(bestText);
-
   topLeft.append(floorBadge, comboBadge, bestBadge);
 
+  const muteSize = options.isTouchMode ? 56 : 44;
+  const muteBtn = document.createElement('button');
+  muteBtn.type = 'button';
+  muteBtn.dataset.hudItem = 'mute';
+  muteBtn.setAttribute('aria-label', 'Toggle Audio');
+  muteBtn.style.cssText =
+    `position:fixed;top:12px;right:12px;width:${muteSize}px;height:${muteSize}px;` +
+    'border-radius:10px;border:1.5px solid #e8c47a;background:rgba(22,33,38,0.88);' +
+    'display:flex;align-items:center;justify-content:center;pointer-events:auto;' +
+    'cursor:pointer;touch-action:manipulation;box-shadow:0 4px 12px rgba(0,0,0,0.2);';
+
+  const setMutedVisual = (muted: boolean): void => {
+    muteBtn.innerHTML = muted ? SOUND_OFF_SVG : SOUND_ON_SVG;
+    muteBtn.setAttribute('aria-pressed', String(muted));
+  };
+  setMutedVisual(options.initialMuted);
+
+  const onMuteClick = (): void => {
+    setMutedVisual(options.onToggleMute());
+  };
+  muteBtn.addEventListener('click', onMuteClick);
+
+  const trapTop = options.isTouchMode ? 76 : 12;
   const trapBadge = makeBadge();
-  trapBadge.style.cssText +=
-    'position:fixed;top:12px;left:50%;transform:translateX(-50%);display:none;';
+  trapBadge.dataset.hudItem = 'trap';
+  trapBadge.style.cssText += `position:fixed;top:${trapTop}px;left:50%;transform:translateX(-50%);display:none;`;
 
   const overlay = document.createElement('div');
   overlay.style.cssText =
@@ -100,11 +110,11 @@ export function createHud(onRetry: () => void): HudHandle {
     'width:100%;height:56px;border-radius:10px;border:2px solid #fff5f5;' +
     'background:#e53935;color:#fff5f5;font:800 18px Trebuchet MS,sans-serif;' +
     'letter-spacing:0.1em;cursor:pointer;touch-action:manipulation;';
-  retryBtn.addEventListener('click', onRetry);
+  retryBtn.addEventListener('click', options.onRetry);
 
   card.append(titleEl, metaEl, retryBtn);
   overlay.appendChild(card);
-  root.append(topLeft, trapBadge, overlay);
+  root.append(topLeft, muteBtn, trapBadge, overlay);
   document.body.appendChild(root);
 
   let lastTrapKey: TrapKind = 'none';
@@ -150,8 +160,10 @@ export function createHud(onRetry: () => void): HudHandle {
           `MAX x${Math.max(1, snap.maxCombo)}${cause}`;
       }
     },
+    setMuted: setMutedVisual,
     destroy(): void {
-      retryBtn.removeEventListener('click', onRetry);
+      muteBtn.removeEventListener('click', onMuteClick);
+      retryBtn.removeEventListener('click', options.onRetry);
       root.remove();
     },
   };

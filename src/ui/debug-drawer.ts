@@ -11,7 +11,7 @@ function writeTuningValue(tuning: TuningConfig, key: TuningKey, value: number): 
   tuning[key] = value;
 }
 
-export function createDebugDrawer(state: SimState): DebugDrawerHandle {
+export function createDebugDrawer(state: SimState, isTouchMode = false): DebugDrawerHandle {
   const params = new URLSearchParams(window.location.search);
   const enabled = params.get('debug') === '1';
 
@@ -23,10 +23,11 @@ export function createDebugDrawer(state: SimState): DebugDrawerHandle {
     };
   }
 
+  const rightOffset = isTouchMode ? 76 : 64;
   const wrap = document.createElement('div');
   wrap.dataset.gameUi = '1';
   wrap.style.cssText =
-    'position:fixed;top:12px;right:12px;z-index:40;font-family:monospace;' +
+    `position:fixed;top:12px;right:${rightOffset}px;z-index:40;font-family:monospace;` +
     'color:#f4f7f5;display:flex;flex-direction:column;align-items:flex-end;gap:8px;';
 
   const toggleBtn = document.createElement('button');

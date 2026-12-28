@@ -226,12 +226,44 @@ async function main(): Promise<void> {
     const { writeFileSync } = await import('node:fs');
     writeFileSync(join(VERIFY_DIR, 'contact-sheet.png'), sheetBuf);
 
+    const checkHudOverlaps = async (label: string): Promise<void> => {
+      const overlap = await page.evaluate(() => {
+        const items = Array.from(document.querySelectorAll('[data-hud-item]'))
+          .filter((el) => {
+            const style = window.getComputedStyle(el);
+            return style.display !== 'none' && style.visibility !== 'hidden';
+          })
+          .map((el) => ({
+            name: el.getAttribute('data-hud-item') ?? 'item',
+            rect: el.getBoundingClientRect(),
+          }));
+        for (let i = 0; i < items.length; i += 1) {
+          for (let j = i + 1; j < items.length; j += 1) {
+            const a = items[i];
+            const b = items[j];
+            if (!a || !b) continue;
+            const overlapsX = a.rect.left < b.rect.right && a.rect.right > b.rect.left;
+            const overlapsY = a.rect.top < b.rect.bottom && a.rect.bottom > b.rect.top;
+            if (overlapsX && overlapsY) {
+              return `${a.name} overlaps ${b.name}`;
+            }
+          }
+        }
+        return null;
+      });
+      if (overlap) {
+        errors.push(`HUD overlap (${label}): ${overlap}`);
+      }
+    };
+
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(250);
+    await checkHudOverlaps('mobile-portrait');
     await page.screenshot({ path: join(VERIFY_DIR, 'mobile-portrait.png') });
 
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(250);
+    await checkHudOverlaps('mobile-landscape');
     await page.screenshot({ path: join(VERIFY_DIR, 'mobile-landscape.png') });
 
     await context.close();

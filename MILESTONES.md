@@ -14,7 +14,7 @@ Execute milestones strictly in order. Never start Milestone N+1 until Milestone 
   - Implement Zone 1 traps (*Rogue Shopping Cart*, *Wet Floor Slip*, *Impatient Security Guard*), 0.8s door-peek telegraphs, trauma camera shake, object-pooled spark/dust particles, and `< 0.5s` instant retry.
   - Add `scripts/sim-bot.ts` to run 1,000 headless rounds in CI (0 soft-locks).
   - **Exit Gate:** 12-frame `.verify/contact-sheet.png` passes visual readability audit; bot telemetry shows smooth survival curve.
-- [ ] **M4 — Real CC0 Audio & Mobile Ergonomics Polish (Day 5)**
+- [x] **M4 — Real CC0 Audio & Mobile Ergonomics Polish (Day 5)**
   - Upload 8–10 real CC0 `.wav` clips (elevator ding, brass door slam, cart rumble, button click, alarm buzz, upbeat muzak loop) to `raw-audio/` so `pack-assets.yml` builds `-16 LUFS` `.ogg`/`.mp3` assets.
   - Wire `src/audio/sound-manager.ts` with pitch variance and Playgama mute/pause sync.
   - **Exit Gate:** Zero synth audio, clean `-16 LUFS` mix, full Playgama Bridge compliance verified.
