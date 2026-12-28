@@ -3,10 +3,10 @@
 Execute milestones strictly in order. Never start Milestone N+1 until Milestone N's PR is merged and GitHub Actions is green.
 
 ## Phase 1: The 5-Day Verified Toy Test (Days 1–5)
-- [ ] **M1 — Repo, Strict Tooling & Cloud Factory (Day 1)**
+- [x] **M1 — Repo, Strict Tooling & Cloud Factory (Day 1)**
   - Scaffold all config files, `AGENTS.md`, `scripts/check-no-comments.ts`, `scripts/verify-build.ts`, `.github/workflows/ci.yml`, `.github/workflows/pack-assets.yml`, and minimal Playgama boot shell.
   - **Exit Gate:** GitHub Actions green, live GitHub Pages URL renders crisp 90s elevator boot frame on phone, `< 5 MB`, `0` console errors.
-- [ ] **M2 — Core Cabin Physics, 3Cs & `?debug=1` Drawer (Day 2)**
+- [x] **M2 — Core Cabin Physics, 3Cs & `?debug=1` Drawer (Day 2)**
   - Lock `src/core/types.ts` and `src/core/constants.ts`.
   - Implement pure fixed-timestep cabin movement, brass door open/close state machine, `120 ms` input buffer, `50 ms` door-slam hit-stop, and `?debug=1` live slider drawer with Copy JSON.
   - **Exit Gate (Human Thumb-Test #1):** Moving and slamming the door feels snappy and weighty on phone at locked 60 FPS.
