@@ -103,7 +103,8 @@ async function waitForReadyCanvas(page: Page): Promise<void> {
         return false;
       }
       const hasSplash = Array.from(document.body.children).some(
-        (el) => el.id !== 'app' && el.tagName !== 'SCRIPT',
+        (el) =>
+          el.id !== 'app' && el.tagName !== 'SCRIPT' && el.getAttribute('data-game-ui') !== '1',
       );
       return !hasSplash;
     },
@@ -209,6 +210,16 @@ async function main(): Promise<void> {
         errors.push(`http ${res.status()}: ${res.url()}`);
       }
     });
+    page.on('request', (req) => {
+      const reqUrl = req.url();
+      if (
+        !reqUrl.startsWith(server.url) &&
+        !reqUrl.startsWith('data:') &&
+        !reqUrl.startsWith('blob:')
+      ) {
+        errors.push(`external request blocked: ${reqUrl}`);
+      }
+    });
 
     await page.goto(server.url, { waitUntil: 'networkidle' });
     await waitForReadyCanvas(page);
@@ -218,20 +229,77 @@ async function main(): Promise<void> {
     for (let i = 0; i < CONTACT_FRAME_COUNT; i += 1) {
       const buf = await page.screenshot();
       contactFrames.push(buf.toString('base64'));
-      await page.waitForTimeout(160);
+      await page.waitForTimeout(280);
     }
 
     const sheetBuf = await buildContactSheet(page, contactFrames);
     const { writeFileSync } = await import('node:fs');
     writeFileSync(join(VERIFY_DIR, 'contact-sheet.png'), sheetBuf);
 
+    const checkHudOverlaps = async (label: string): Promise<void> => {
+      const overlap = await page.evaluate(() => {
+        const items = Array.from(document.querySelectorAll('[data-hud-item]'))
+          .filter((el) => {
+            const style = window.getComputedStyle(el);
+            return style.display !== 'none' && style.visibility !== 'hidden';
+          })
+          .map((el) => ({
+            name: el.getAttribute('data-hud-item') ?? 'item',
+            rect: el.getBoundingClientRect(),
+          }));
+        for (let i = 0; i < items.length; i += 1) {
+          for (let j = i + 1; j < items.length; j += 1) {
+            const a = items[i];
+            const b = items[j];
+            if (!a || !b) continue;
+            const overlapsX = a.rect.left < b.rect.right && a.rect.right > b.rect.left;
+            const overlapsY = a.rect.top < b.rect.bottom && a.rect.bottom > b.rect.top;
+            if (overlapsX && overlapsY) {
+              return `${a.name} overlaps ${b.name}`;
+            }
+          }
+        }
+        return null;
+      });
+      if (overlap) {
+        errors.push(`HUD overlap (${label}): ${overlap}`);
+      }
+    };
+
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(250);
+    await checkHudOverlaps('mobile-portrait');
     await page.screenshot({ path: join(VERIFY_DIR, 'mobile-portrait.png') });
 
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(250);
+    await checkHudOverlaps('mobile-landscape');
     await page.screenshot({ path: join(VERIFY_DIR, 'mobile-landscape.png') });
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`${server.url}?shorts=1&debug=1`, { waitUntil: 'networkidle' });
+    await waitForReadyCanvas(page);
+    const shortsCheck = await page.evaluate(() => {
+      const canvas = document.getElementById('game-canvas');
+      if (!(canvas instanceof HTMLCanvasElement)) return 'missing canvas';
+      const rect = canvas.getBoundingClientRect();
+      const ratio = rect.width / Math.max(1, rect.height);
+      const expected = 9 / 16;
+      if (Math.abs(ratio - expected) > 0.04) {
+        return `unexpected shorts aspect ratio ${ratio.toFixed(3)}`;
+      }
+      const mute = document.querySelector('[data-hud-item="mute"]');
+      const skins = document.querySelector('[data-hud-item="skins"]');
+      if (mute && window.getComputedStyle(mute).display !== 'none') return 'mute visible in shorts';
+      if (skins && window.getComputedStyle(skins).display !== 'none') {
+        return 'skins visible in shorts';
+      }
+      return null;
+    });
+    if (shortsCheck) {
+      errors.push(`shorts mode check failed: ${shortsCheck}`);
+    }
+    await page.screenshot({ path: join(VERIFY_DIR, 'shorts-9x16.png') });
 
     await context.close();
   } finally {

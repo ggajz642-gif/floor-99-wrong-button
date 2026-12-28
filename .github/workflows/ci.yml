@@ -40,6 +40,9 @@ jobs:
       - name: Run Studio checks (lint, typecheck, constitution rules)
         run: npm run check
 
+      - name: Run 1,000-run headless simulation bot
+        run: npm run sim:bot
+
       - name: Build production bundle
         run: npm run build
 

@@ -2,11 +2,20 @@ import bridge, {
   DEVICE_TYPE,
   type DeviceType,
   EVENT_NAME,
+  INTERSTITIAL_STATE,
   LEADERBOARD_TYPE,
   PLATFORM_MESSAGE,
+  REWARDED_STATE,
   type SafeAreaInsets,
   VISIBILITY_STATE,
 } from '@playgama/bridge';
+import { createDefaultSave, type SaveData } from '../core/progression';
+import {
+  loadSaveFromBridge,
+  persistSaveToBridge,
+  showNaturalInterstitial,
+  showRewardedCableSave,
+} from './bridge-storage';
 
 export interface PlatformEventHandlers {
   readonly onPauseChange: (paused: boolean) => void;
@@ -30,6 +39,10 @@ export interface BridgeAdapter {
   readonly capabilities: BridgeCapabilities;
   reportLoadingProgress(percent: number): void;
   signalGameReady(): Promise<void>;
+  loadSave(dayIndex: number): Promise<SaveData>;
+  saveProgress(save: SaveData): Promise<void>;
+  showInterstitial(): void;
+  showRewardedSave(): Promise<boolean>;
   isPaused(): boolean;
   isAudioEnabled(): boolean;
   subscribe(handlers: PlatformEventHandlers): () => void;
@@ -43,9 +56,7 @@ const DEFAULT_SAFE_AREA: SafeAreaInsets = {
 };
 
 function clampPercent(value: number): number {
-  if (!Number.isFinite(value)) {
-    return 0;
-  }
+  if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
@@ -68,14 +79,14 @@ function createFallbackAdapter(): BridgeAdapter {
   return {
     isLiveBridge: false,
     capabilities,
-    reportLoadingProgress(_percent: number): void {},
-    async signalGameReady(): Promise<void> {},
-    isPaused(): boolean {
-      return paused;
-    },
-    isAudioEnabled(): boolean {
-      return audioEnabled;
-    },
+    reportLoadingProgress: () => {},
+    signalGameReady: async () => {},
+    loadSave: async (dayIndex: number) => createDefaultSave(dayIndex),
+    saveProgress: async () => {},
+    showInterstitial: () => {},
+    showRewardedSave: async () => false,
+    isPaused: () => paused,
+    isAudioEnabled: () => audioEnabled,
     subscribe(handlers: PlatformEventHandlers): () => void {
       const handleVisibility = (): void => {
         paused = document.visibilityState === 'hidden';
@@ -83,9 +94,7 @@ function createFallbackAdapter(): BridgeAdapter {
         handlers.onAudioChange(!paused && audioEnabled);
       };
       document.addEventListener('visibilitychange', handleVisibility);
-      return (): void => {
-        document.removeEventListener('visibilitychange', handleVisibility);
-      };
+      return (): void => document.removeEventListener('visibilitychange', handleVisibility);
     },
   };
 }
@@ -93,6 +102,7 @@ function createFallbackAdapter(): BridgeAdapter {
 function createLiveAdapter(): BridgeAdapter {
   let readySent = false;
   let tabHidden = false;
+  let adActive = false;
 
   const capabilities: BridgeCapabilities = {
     platformId: bridge.platform.id,
@@ -106,7 +116,7 @@ function createLiveAdapter(): BridgeAdapter {
     safeArea: bridge.device.safeArea,
   };
 
-  const computePaused = (): boolean => tabHidden || bridge.platform.isPaused;
+  const computePaused = (): boolean => tabHidden || adActive || bridge.platform.isPaused;
   const computeAudio = (): boolean => !computePaused() && bridge.platform.isAudioEnabled;
 
   return {
@@ -116,11 +126,21 @@ function createLiveAdapter(): BridgeAdapter {
       bridge.setGameLoadingProgress(clampPercent(percent));
     },
     async signalGameReady(): Promise<void> {
-      if (readySent) {
-        return;
-      }
+      if (readySent) return;
       readySent = true;
       await bridge.platform.sendMessage(PLATFORM_MESSAGE.GAME_READY);
+    },
+    loadSave(dayIndex: number): Promise<SaveData> {
+      return loadSaveFromBridge(dayIndex);
+    },
+    saveProgress(save: SaveData): Promise<void> {
+      return persistSaveToBridge(save);
+    },
+    showInterstitial(): void {
+      showNaturalInterstitial();
+    },
+    showRewardedSave(): Promise<boolean> {
+      return showRewardedCableSave();
     },
     isPaused(): boolean {
       return computePaused();
@@ -129,27 +149,37 @@ function createLiveAdapter(): BridgeAdapter {
       return computeAudio();
     },
     subscribe(handlers: PlatformEventHandlers): () => void {
-      const onPauseState = (paused: unknown): void => {
-        handlers.onPauseChange(Boolean(paused) || tabHidden);
-        handlers.onAudioChange(!(Boolean(paused) || tabHidden) && bridge.platform.isAudioEnabled);
-      };
-      const onAudioState = (enabled: unknown): void => {
-        handlers.onAudioChange(!computePaused() && Boolean(enabled));
-      };
-      const onVisibilityState = (state: unknown): void => {
-        tabHidden = state === VISIBILITY_STATE.HIDDEN;
+      const emit = (): void => {
         handlers.onPauseChange(computePaused());
         handlers.onAudioChange(computeAudio());
+      };
+      const onPauseState = (): void => emit();
+      const onAudioState = (): void => handlers.onAudioChange(computeAudio());
+      const onVisibilityState = (state: unknown): void => {
+        tabHidden = state === VISIBILITY_STATE.HIDDEN;
+        emit();
+      };
+      const onInterstitial = (state: unknown): void => {
+        adActive = state === INTERSTITIAL_STATE.LOADING || state === INTERSTITIAL_STATE.OPENED;
+        emit();
+      };
+      const onRewarded = (state: unknown): void => {
+        adActive = state === REWARDED_STATE.LOADING || state === REWARDED_STATE.OPENED;
+        emit();
       };
 
       bridge.platform.on(EVENT_NAME.PAUSE_STATE_CHANGED, onPauseState);
       bridge.platform.on(EVENT_NAME.AUDIO_STATE_CHANGED, onAudioState);
       bridge.platform.on(EVENT_NAME.VISIBILITY_STATE_CHANGED, onVisibilityState);
+      bridge.advertisement.on(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onInterstitial);
+      bridge.advertisement.on(EVENT_NAME.REWARDED_STATE_CHANGED, onRewarded);
 
       return (): void => {
         bridge.platform.off(EVENT_NAME.PAUSE_STATE_CHANGED, onPauseState);
         bridge.platform.off(EVENT_NAME.AUDIO_STATE_CHANGED, onAudioState);
         bridge.platform.off(EVENT_NAME.VISIBILITY_STATE_CHANGED, onVisibilityState);
+        bridge.advertisement.off(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, onInterstitial);
+        bridge.advertisement.off(EVENT_NAME.REWARDED_STATE_CHANGED, onRewarded);
       };
     },
   };

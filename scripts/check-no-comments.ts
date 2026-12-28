@@ -41,6 +41,16 @@ const FORBIDDEN_PATTERNS: ReadonlyArray<{
     pattern: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
     message: 'System emojis are forbidden; use custom SVG or Canvas icons.',
   },
+  {
+    rule: 'no-escape-bind',
+    pattern: /['"`]Escape['"`]/,
+    message: 'Binding Escape is forbidden (reserved for exiting browser fullscreen).',
+  },
+  {
+    rule: 'no-external-url',
+    pattern: /https?:\/\/(?!www\.w3\.org\/2000\/svg)/,
+    message: 'External network URLs are forbidden inside src/.',
+  },
 ];
 
 const CORE_FORBIDDEN_PATTERNS: ReadonlyArray<{
