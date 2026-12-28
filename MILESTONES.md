@@ -30,5 +30,5 @@ Execute milestones strictly in order. Never start Milestone N+1 until Milestone 
   - Add Zones 2–4 and Traps 4–10 with distinct color palettes and escalating speed curves.
 - [x] **M7 — Hybrid Monetization, Localization & Save Sync (Week 3)**
   - Wire batched Bridge Storage (high floor, unlocked cabin skins, daily contracts), `platform.language` JSON localization, natural-pause interstitials (no custom cooldown timers), and 1-per-run Rewarded Ad (*Emergency Cable Save*).
-- [ ] **M8 — CTR Packaging, Shorts & Multi-Portal Rollout (Week 4)**
+- [x] **M8 — CTR Packaging, Shorts & Multi-Portal Rollout (Week 4)**
   - Add `?shorts=1` 9:16 clean capture mode, record 10 vertical gameplay hooks on phone, generate 3–5 bright text-free cover art variants, and submit the same Bridge build to **Playgama Catalog / YouTube Playables**, **CrazyGames Basic Launch**, and **Poki**.

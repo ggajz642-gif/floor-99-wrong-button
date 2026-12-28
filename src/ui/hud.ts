@@ -7,6 +7,7 @@ export interface HudOptions {
   readonly isTouchMode: boolean;
   readonly isRewardedSupported: boolean;
   readonly initialMuted: boolean;
+  readonly shortsMode?: boolean;
   readonly onRetry: () => void;
   readonly onCableSave: () => void;
   readonly onToggleMute: () => boolean;
@@ -29,6 +30,7 @@ function makeBadge(): HTMLDivElement {
 
 export function createHud(options: HudOptions): HudHandle {
   const { i18n } = options;
+  const isShorts = options.shortsMode === true;
   const root = document.createElement('div');
   root.dataset.gameUi = '1';
   root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:15;';
@@ -36,7 +38,8 @@ export function createHud(options: HudOptions): HudHandle {
   const topLeft = document.createElement('div');
   topLeft.dataset.hudItem = 'status';
   topLeft.style.cssText =
-    'position:fixed;top:12px;left:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+    `position:fixed;top:12px;left:12px;display:${isShorts ? 'none' : 'flex'};` +
+    'align-items:center;gap:6px;flex-wrap:wrap;';
 
   const floorBadge = makeBadge();
   const floorText = document.createElement('span');
@@ -52,6 +55,7 @@ export function createHud(options: HudOptions): HudHandle {
 
   const bestBadge = makeBadge();
   bestBadge.style.borderColor = 'rgba(232,196,122,0.55)';
+  bestBadge.style.display = isShorts ? 'none' : 'flex';
   const bestText = document.createElement('span');
   bestBadge.appendChild(bestText);
   topLeft.append(floorBadge, comboBadge, bestBadge);
@@ -64,7 +68,7 @@ export function createHud(options: HudOptions): HudHandle {
   muteBtn.style.cssText =
     `position:fixed;top:12px;right:12px;width:${muteSize}px;height:${muteSize}px;` +
     'border-radius:10px;border:1.5px solid #e8c47a;background:rgba(22,33,38,0.88);' +
-    'display:flex;align-items:center;justify-content:center;pointer-events:auto;' +
+    `display:${isShorts ? 'none' : 'flex'};align-items:center;justify-content:center;pointer-events:auto;` +
     'cursor:pointer;touch-action:manipulation;box-shadow:0 4px 12px rgba(0,0,0,0.2);';
 
   const setMutedVisual = (muted: boolean): void => {
@@ -113,8 +117,8 @@ export function createHud(options: HudOptions): HudHandle {
   retryBtn.textContent = i18n.retry;
   retryBtn.style.cssText =
     'width:100%;height:56px;border-radius:10px;border:2px solid #fff5f5;' +
-    'background:#e53935;color:#fff5f5;font:800 17px Trebuchet MS,sans-serif;' +
-    'letter-spacing:0.08em;cursor:pointer;touch-action:manipulation;' +
+    'background:#e53935;color:#fff5f5;font:800 16px Trebuchet MS,sans-serif;' +
+    'letter-spacing:0.06em;cursor:pointer;touch-action:manipulation;' +
     'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
   retryBtn.addEventListener('click', options.onRetry);
 

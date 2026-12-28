@@ -13,6 +13,7 @@ import { createDebugDrawer } from './ui/debug-drawer';
 import { createHud } from './ui/hud';
 import { createKeyboardInput } from './ui/keyboard-input';
 import { createProgressionPanel } from './ui/progression-panel';
+import { createShortsMode } from './ui/shorts-mode';
 import { createTouchControls } from './ui/touch-controls';
 
 const MAX_DPR = 2;
@@ -43,6 +44,7 @@ async function boot(): Promise<void> {
   const ctx = canvasElement.getContext('2d');
   if (!ctx) throw new Error('Unable to acquire 2D canvas context.');
 
+  const shorts = createShortsMode();
   const metrics: ViewportMetrics = { width: 1, height: 1, dpr: 1 };
   resizeCanvas(canvasElement, metrics);
 
@@ -62,32 +64,32 @@ async function boot(): Promise<void> {
   const camera = createCameraShake(sim.tuning.traumaDecay);
   const particles = createParticlePool();
   const keyboard = createKeyboardInput();
+  const touchDevice = bridgeAdapter.capabilities.deviceType;
   const touch = createTouchControls(
-    bridgeAdapter.capabilities.deviceType,
+    shorts.showTouch ? touchDevice : 'desktop',
     bridgeAdapter.capabilities.safeArea,
     i18n.closeBtn,
   );
-  const debugDrawer = createDebugDrawer(sim, touch.isTouchMode);
+  const debugDrawer = shorts.enabled
+    ? { enabled: false, updateTelemetry: () => {}, destroy: () => {} }
+    : createDebugDrawer(sim, touch.isTouchMode);
 
   const syncSaveIfChanged = (): void => {
     if (recordRunProgress(save, sim.bestFloor, sim.maxCombo, sim.blockedTrapTotal, dayIndex)) {
       sim.bestFloor = Math.max(sim.bestFloor, save.bestFloor);
-      progressionPanel.refresh(save);
+      progressionPanel?.refresh(save);
       void bridgeAdapter.saveProgress(save);
     }
   };
 
-  const progressionPanel = createProgressionPanel(
-    save,
-    i18n,
-    touch.isTouchMode,
-    (skinId: CabinSkinId): void => {
-      if (selectSkin(save, skinId)) {
-        progressionPanel.refresh(save);
-        void bridgeAdapter.saveProgress(save);
-      }
-    },
-  );
+  const progressionPanel = shorts.enabled
+    ? null
+    : createProgressionPanel(save, i18n, touch.isTouchMode, (skinId: CabinSkinId): void => {
+        if (selectSkin(save, skinId)) {
+          progressionPanel?.refresh(save);
+          void bridgeAdapter.saveProgress(save);
+        }
+      });
 
   let saveBusy = false;
   const hud = createHud({
@@ -95,6 +97,7 @@ async function boot(): Promise<void> {
     isTouchMode: touch.isTouchMode,
     isRewardedSupported: bridgeAdapter.capabilities.isRewardedSupported,
     initialMuted: soundManager.isUserMuted(),
+    shortsMode: shorts.enabled,
     onRetry(): void {
       syncSaveIfChanged();
       bridgeAdapter.showInterstitial();
