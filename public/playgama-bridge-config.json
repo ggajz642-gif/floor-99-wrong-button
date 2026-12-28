@@ -1,0 +1,12 @@
+{
+  "forciblySetPlatformId": "",
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 60,
+    "initialInterstitialDelay": 0
+  },
+  "device": {
+    "useBuiltInOrientationPopup": false,
+    "supportedOrientations": ["portrait", "landscape"]
+  },
+  "sendAnalyticsEvents": true
+}

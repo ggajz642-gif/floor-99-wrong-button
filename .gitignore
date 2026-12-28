@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.verify/
+playgama-build.zip
+*.log
+.DS_Store

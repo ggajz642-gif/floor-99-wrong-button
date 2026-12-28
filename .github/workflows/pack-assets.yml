@@ -1,0 +1,61 @@
+name: Pack Audio Assets
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+    paths:
+      - 'raw-audio/**'
+      - '.github/workflows/pack-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Normalize and encode raw audio to -16 LUFS (-1 dBTP)
+        run: |
+          mkdir -p public/assets/audio
+          shopt -s nullglob
+          files=(raw-audio/*.wav raw-audio/*.WAV raw-audio/*.flac raw-audio/*.ogg raw-audio/*.mp3)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No raw audio files found in raw-audio/. Skipping encode."
+            exit 0
+          fi
+          for input in "${files[@]}"; do
+            filename=$(basename "$input")
+            stem="${filename%.*}"
+            safe_stem=$(echo "$stem" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9_-' '-')
+            safe_stem="${safe_stem%-}"
+            echo "Processing $input -> public/assets/audio/${safe_stem}.{ogg,mp3}"
+            ffmpeg -y -i "$input" \
+              -af "loudnorm=I=-16:TP=-1.0:LRA=7" \
+              -ar 44100 -ac 2 -c:a libvorbis -q:a 5 \
+              "public/assets/audio/${safe_stem}.ogg"
+            ffmpeg -y -i "$input" \
+              -af "loudnorm=I=-16:TP=-1.0:LRA=7" \
+              -ar 44100 -ac 2 -c:a libmp3lame -q:a 4 \
+              "public/assets/audio/${safe_stem}.mp3"
+          done
+
+      - name: Commit packed audio assets
+        run: |
+          if [ -n "$(git status --porcelain public/assets/audio)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/assets/audio
+            git commit -m "chore(audio): pack normalized -16 LUFS .ogg/.mp3 assets"
+            git push
+          else
+            echo "No audio asset changes to commit."
+          fi
