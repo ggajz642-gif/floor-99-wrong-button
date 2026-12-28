@@ -30,6 +30,12 @@ export const GUARD_PRY_COOLDOWN = 0.14;
 export const GUARD_REACH_RATE = 0.42;
 export const PUDDLE_HALF_W = 0.28;
 export const PUDDLE_HALF_H = 0.22;
+export const TRAY_RADIUS = 0.068;
+export const PINBALL_RADIUS = 0.072;
+export const GREASE_SAFE_RAIL_MARGIN = 0.22;
+export const WIND_GUST_ACCEL = 3.2;
+export const CABLE_SNAP_LEAD_SECONDS = 0.42;
+export const CABLE_SNAP_BRAKE_WINDOW = 0.4;
 
 export const DEFAULT_TUNING: TuningConfig = {
   moveAccel: 9.8,

@@ -1,4 +1,5 @@
 import type { SimSnapshot } from '../core/types';
+import type { ZonePalette } from './zones';
 
 export interface CabinLayout {
   cabinX: number;
@@ -50,18 +51,20 @@ export function drawCabinFrameAndDoors(
   ctx: CanvasRenderingContext2D,
   layout: CabinLayout,
   snap: SimSnapshot,
+  palette: ZonePalette,
 ): void {
   const { cabinX, cabinY, cabinW, cabinH, floorX, floorY, floorW, headerH } = layout;
 
-  ctx.fillStyle = 'rgba(20, 32, 36, 0.22)';
+  ctx.fillStyle = 'rgba(20, 32, 36, 0.24)';
   ctx.fillRect(cabinX + 12, cabinY + 16, cabinW, cabinH);
 
+  const stops = palette.cabinStops;
   const brass = ctx.createLinearGradient(cabinX, cabinY, cabinX + cabinW, cabinY);
-  brass.addColorStop(0, '#866029');
-  brass.addColorStop(0.2, '#dbb062');
-  brass.addColorStop(0.5, '#f2d48e');
-  brass.addColorStop(0.8, '#c59243');
-  brass.addColorStop(1, '#785320');
+  brass.addColorStop(0, stops[0]);
+  brass.addColorStop(0.2, stops[1]);
+  brass.addColorStop(0.5, stops[2]);
+  brass.addColorStop(0.8, stops[3]);
+  brass.addColorStop(1, stops[4]);
   ctx.fillStyle = brass;
   ctx.fillRect(cabinX, cabinY, cabinW, cabinH);
 
@@ -71,9 +74,9 @@ export function drawCabinFrameAndDoors(
   ctx.fillRect(floorX - 4, doorY - 4, floorW + 8, doorH + 4);
 
   const hall = ctx.createLinearGradient(floorX, doorY, floorX, doorY + doorH);
-  hall.addColorStop(0, '#a6dcd6');
-  hall.addColorStop(0.65, '#f6e7c6');
-  hall.addColorStop(1, '#cbb69a');
+  hall.addColorStop(0, palette.hallTop);
+  hall.addColorStop(0.65, palette.hallMid);
+  hall.addColorStop(1, palette.hallBottom);
   ctx.fillStyle = hall;
   ctx.fillRect(floorX, doorY, floorW, doorH);
 
@@ -85,10 +88,10 @@ export function drawCabinFrameAndDoors(
 
   const maxLeaf = floorW * 0.5;
   const leafW = maxLeaf * (1 - snap.door.openAmount * 0.92);
-  ctx.fillStyle = '#d8ae60';
+  ctx.fillStyle = stops[1];
   ctx.fillRect(floorX, doorY, leafW, doorH);
   ctx.fillRect(floorX + floorW - leafW, doorY, leafW, doorH);
-  ctx.fillStyle = '#9b6f2f';
+  ctx.fillStyle = stops[0];
   ctx.fillRect(floorX + Math.max(0, leafW - 5), doorY, Math.min(5, leafW), doorH);
   ctx.fillRect(floorX + floorW - leafW, doorY, Math.min(5, leafW), doorH);
 
@@ -105,12 +108,12 @@ export function drawCabinFrameAndDoors(
   const dispY = cabinY + (headerH - dispH) * 0.5;
   ctx.fillStyle = '#162126';
   ctx.fillRect(dispX, dispY, dispW, dispH);
-  ctx.strokeStyle = snap.door.slamFlashTimer > 0 ? '#ffffff' : '#e8c47a';
+  ctx.strokeStyle = snap.door.slamFlashTimer > 0 ? '#ffffff' : stops[2];
   ctx.lineWidth = 2;
   ctx.strokeRect(dispX, dispY, dispW, dispH);
 
   const fontSize = Math.round(Math.min(dispH * 0.58, dispW * 0.24));
-  ctx.fillStyle = snap.door.phase === 'peeking' ? '#ffca28' : '#ff5252';
+  ctx.fillStyle = snap.door.phase === 'peeking' ? '#ffca28' : palette.ledAccent;
   ctx.font = `700 ${fontSize}px monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -134,23 +137,27 @@ export function drawControlColumn(
   const { panelX, panelY, panelW, panelH } = layout;
   ctx.fillStyle = '#1a252a';
   ctx.fillRect(panelX, panelY, panelW, panelH);
-  ctx.strokeStyle = '#f2d38a';
+  ctx.strokeStyle = snap.buttonsSwapped ? '#40e0d0' : '#f2d38a';
   ctx.lineWidth = 2;
   ctx.strokeRect(panelX, panelY, panelW, panelH);
 
   const cx = panelX + panelW * 0.5;
   const closeCy = panelY + panelH * 0.22;
+  const brakeCy = panelY + panelH * 0.46;
   const radius = Math.max(12, Math.min(panelW * 0.34, 22));
   const active = snap.door.phase === 'peeking' || snap.door.phase === 'open';
   const buffered = snap.closeBufferTimer > 0;
   const pulse = active ? 0.42 + Math.sin(snap.elapsed * 14) * 0.25 : 0.14;
+
+  const topColor = snap.buttonsSwapped ? '#f6b93b' : '#e53935';
+  const botColor = snap.buttonsSwapped ? '#e53935' : '#f6b93b';
 
   ctx.fillStyle = buffered ? 'rgba(105, 240, 174, 0.55)' : `rgba(255, 82, 82, ${pulse.toFixed(2)})`;
   ctx.beginPath();
   ctx.arc(cx, closeCy, radius * 1.38, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = snap.door.cooldownTimer > 0 ? '#8e3b38' : '#e53935';
+  ctx.fillStyle = snap.door.cooldownTimer > 0 ? '#8e3b38' : topColor;
   ctx.beginPath();
   ctx.arc(cx, closeCy, radius, 0, Math.PI * 2);
   ctx.fill();
@@ -166,10 +173,9 @@ export function drawControlColumn(
   ctx.lineTo(cx + bar * 0.2, closeCy);
   ctx.stroke();
 
-  const brakeCy = panelY + panelH * 0.46;
-  ctx.fillStyle = '#f6b93b';
+  ctx.fillStyle = botColor;
   ctx.beginPath();
-  ctx.arc(cx, brakeCy, radius * 0.72, 0, Math.PI * 2);
+  ctx.arc(cx, brakeCy, radius * (snap.trap.kind === 'cable_snap' ? 0.94 : 0.72), 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#fff3cd';
   ctx.lineWidth = 1.5;

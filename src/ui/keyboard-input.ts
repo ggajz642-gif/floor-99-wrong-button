@@ -47,7 +47,13 @@ export function createKeyboardInput(): KeyboardInputHandle {
       if (code === 'Space' || code === 'Enter' || code === 'KeyE') {
         state.closeQueued = true;
       }
-      if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyF' || code === 'KeyJ') {
+      if (
+        code === 'ShiftLeft' ||
+        code === 'ShiftRight' ||
+        code === 'KeyF' ||
+        code === 'KeyJ' ||
+        code === 'KeyB'
+      ) {
         state.shoveQueued = true;
       }
     }

@@ -1,5 +1,4 @@
 import type { SimSnapshot } from '../core/types';
-import { drawAtriumShaft } from './backdrop';
 import {
   type CabinLayout,
   computeCabinLayout,
@@ -9,6 +8,7 @@ import {
 import type { CameraShake } from './camera';
 import { type ParticlePool, renderParticles } from './particles';
 import { drawActiveTrap, drawTrapTelegraph } from './trap-draw';
+import { drawZoneBackdrop, getZonePalette, type ZonePalette } from './zones';
 
 export interface ViewportMetrics {
   width: number;
@@ -16,16 +16,20 @@ export interface ViewportMetrics {
   dpr: number;
 }
 
-function drawTerrazzoFloor(ctx: CanvasRenderingContext2D, layout: CabinLayout): void {
+function drawZoneFloor(
+  ctx: CanvasRenderingContext2D,
+  layout: CabinLayout,
+  palette: ZonePalette,
+): void {
   const { floorX, floorY, floorW, floorH } = layout;
 
   const tile = ctx.createLinearGradient(floorX, floorY, floorX, floorY + floorH);
-  tile.addColorStop(0, '#e3d6be');
-  tile.addColorStop(1, '#c9b798');
+  tile.addColorStop(0, palette.floorTop);
+  tile.addColorStop(1, palette.floorBottom);
   ctx.fillStyle = tile;
   ctx.fillRect(floorX, floorY, floorW, floorH);
 
-  ctx.strokeStyle = 'rgba(130, 108, 76, 0.24)';
+  ctx.strokeStyle = palette.tileLine;
   ctx.lineWidth = 1.5;
   const cols = 4;
   const rows = 4;
@@ -44,12 +48,12 @@ function drawTerrazzoFloor(ctx: CanvasRenderingContext2D, layout: CabinLayout): 
     ctx.stroke();
   }
 
-  ctx.fillStyle = '#a08458';
+  ctx.fillStyle = palette.railTrim;
   ctx.fillRect(floorX, floorY, 7, floorH);
   ctx.fillRect(floorX + floorW - 7, floorY, 7, floorH);
   ctx.fillRect(floorX, floorY + floorH - 9, floorW, 9);
 
-  ctx.fillStyle = 'rgba(245, 224, 168, 0.8)';
+  ctx.fillStyle = palette.railHighlight;
   ctx.fillRect(floorX + 2, floorY + 12, 3, floorH - 28);
   ctx.fillRect(floorX + floorW - 5, floorY + 12, 3, floorH - 28);
 }
@@ -151,19 +155,20 @@ export function renderScene(
 ): void {
   const { width, height, dpr } = metrics;
   const layout = computeCabinLayout(width, height);
+  const palette = getZonePalette(snap.zone);
   const doorOpen = snap.door.openAmount > 0.35;
 
   ctx.save();
   ctx.scale(dpr, dpr);
-  drawAtriumShaft(ctx, width, height, snap.elapsed, snap.floor, doorOpen);
+  drawZoneBackdrop(ctx, width, height, snap.elapsed, snap.floor, doorOpen, palette);
 
   ctx.save();
   ctx.translate(width * 0.5 + camera.offsetX, height * 0.5 + camera.offsetY);
   ctx.rotate(camera.rotation);
   ctx.translate(-width * 0.5, -height * 0.5);
 
-  drawCabinFrameAndDoors(ctx, layout, snap);
-  drawTerrazzoFloor(ctx, layout);
+  drawCabinFrameAndDoors(ctx, layout, snap, palette);
+  drawZoneFloor(ctx, layout, palette);
   drawTrapTelegraph(ctx, layout, snap);
   drawActiveTrap(ctx, layout, snap);
   drawControlColumn(ctx, layout, snap);

@@ -1,8 +1,10 @@
+import type { TrapKind, TrapSnapshot, TrapState, ZoneId } from './trap-types';
+
+export type { TrapKind, TrapSnapshot, TrapState, ZoneId } from './trap-types';
+
 export type DoorPhase = 'closed' | 'peeking' | 'open' | 'closing' | 'slamming';
 
 export type GameMode = 'playing' | 'knocked_out' | 'victory';
-
-export type TrapKind = 'none' | 'shopping_cart' | 'wet_floor' | 'security_guard';
 
 export type SimEventKind =
   | 'none'
@@ -18,6 +20,8 @@ export type SimEventKind =
   | 'trap_blocked'
   | 'trap_guard_pry'
   | 'wet_slip'
+  | 'button_swap'
+  | 'brake_saved'
   | 'player_ko'
   | 'run_retry'
   | 'victory';
@@ -94,26 +98,9 @@ export interface DoorState {
   closedEarlyCount: number;
 }
 
-export interface TrapState {
-  kind: TrapKind;
-  active: boolean;
-  telegraphed: boolean;
-  blocked: boolean;
-  laneX: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  radius: number;
-  guardPryCount: number;
-  guardReach: number;
-  guardPryFlash: number;
-  puddleHalfW: number;
-  puddleHalfH: number;
-}
-
 export interface SimState {
   mode: GameMode;
+  zone: ZoneId;
   floor: number;
   bestFloor: number;
   combo: number;
@@ -122,10 +109,12 @@ export interface SimState {
   knockoutTimer: number;
   lastKoTrap: TrapKind;
   wetSlipTimer: number;
+  buttonsSwapped: boolean;
   lastTrapKind: TrapKind;
   trapsCleared: number;
   guardPryTotal: number;
   blockedTrapTotal: number;
+  brakeSavesTotal: number;
   rngState: number;
   elapsed: number;
   accumulator: number;
@@ -144,6 +133,7 @@ export interface SimState {
 
 export interface SimSnapshot {
   readonly mode: GameMode;
+  readonly zone: ZoneId;
   readonly floor: number;
   readonly bestFloor: number;
   readonly combo: number;
@@ -152,6 +142,7 @@ export interface SimSnapshot {
   readonly knockoutTimer: number;
   readonly lastKoTrap: TrapKind;
   readonly wetSlipTimer: number;
+  readonly buttonsSwapped: boolean;
   readonly elapsed: number;
   readonly tickCount: number;
   readonly hitStopTimer: number;
@@ -178,20 +169,6 @@ export interface SimSnapshot {
     readonly slamFlashTimer: number;
     readonly closedEarlyCount: number;
   };
-  readonly trap: {
-    readonly kind: TrapKind;
-    readonly active: boolean;
-    readonly telegraphed: boolean;
-    readonly blocked: boolean;
-    readonly laneX: number;
-    readonly x: number;
-    readonly y: number;
-    readonly radius: number;
-    readonly guardPryCount: number;
-    readonly guardReach: number;
-    readonly guardPryFlash: number;
-    readonly puddleHalfW: number;
-    readonly puddleHalfH: number;
-  };
+  readonly trap: TrapSnapshot;
   readonly tuning: TuningConfig;
 }

@@ -26,7 +26,7 @@ Execute milestones strictly in order. Never start Milestone N+1 until Milestone 
   - **Decision Gate:** If players clear minute 1 and click retry repeatedly → proceed to Phase 3. If retention stays flat after 2 feel-tuning passes → archive and pivot to Prototype #2 (*Fragile 99: Bridge Prank*) on the exact same repo template.
 
 ## Phase 3: Anti-Slop Scale & Multi-Portal Launch (Weeks 2–4)
-- [ ] **M6 — Full 4 Mall Zones & 10-Trap Catalog (Week 2)**
+- [x] **M6 — Full 4 Mall Zones & 10-Trap Catalog (Week 2)**
   - Add Zones 2–4 and Traps 4–10 with distinct color palettes and escalating speed curves.
 - [ ] **M7 — Hybrid Monetization, Localization & Save Sync (Week 3)**
   - Wire batched Bridge Storage (high floor, unlocked cabin skins, daily contracts), `platform.language` JSON localization, natural-pause interstitials (no custom cooldown timers), and 1-per-run Rewarded Ad (*Emergency Cable Save*).

@@ -12,7 +12,7 @@ import {
 } from './constants';
 import { updateDoors } from './doors';
 import { createEventPool, pushEvent, updatePlayer } from './physics';
-import { clearTrap, createTrapState, updateActiveTrap } from './traps';
+import { clearTrap, createTrapState, getZoneForFloor, updateActiveTrap } from './traps';
 import type { InputState, SimState, TuningConfig } from './types';
 
 const SCRATCH_INPUT: InputState = {
@@ -26,21 +26,26 @@ const SCRATCH_INPUT: InputState = {
 export function createSimState(
   tuning: TuningConfig = DEFAULT_TUNING,
   seed: number = DEFAULT_RNG_SEED,
+  startFloor: number = MIN_FLOOR,
 ): SimState {
+  const safeFloor = Math.max(MIN_FLOOR, Math.min(99, Math.round(startFloor)));
   return {
     mode: 'playing',
-    floor: MIN_FLOOR,
-    bestFloor: MIN_FLOOR,
+    zone: getZoneForFloor(safeFloor),
+    floor: safeFloor,
+    bestFloor: safeFloor,
     combo: 0,
     maxCombo: 0,
     score: 0,
     knockoutTimer: 0,
     lastKoTrap: 'none',
     wetSlipTimer: 0,
+    buttonsSwapped: false,
     lastTrapKind: 'none',
     trapsCleared: 0,
     guardPryTotal: 0,
     blockedTrapTotal: 0,
+    brakeSavesTotal: 0,
     rngState: seed >>> 0,
     elapsed: 0,
     accumulator: 0,
@@ -83,11 +88,13 @@ export function createSimState(
 export function resetRun(state: SimState): void {
   state.mode = 'playing';
   state.floor = MIN_FLOOR;
+  state.zone = 1;
   state.combo = 0;
   state.score = 0;
   state.knockoutTimer = 0;
   state.lastKoTrap = 'none';
   state.wetSlipTimer = 0;
+  state.buttonsSwapped = false;
   state.lastTrapKind = 'none';
   state.elapsed = 0;
   state.accumulator = 0;
@@ -124,9 +131,7 @@ export function stepSimulation(state: SimState, input: InputState, rawDt: number
 
   if (state.hitStopTimer > 0) {
     state.hitStopTimer = Math.max(0, state.hitStopTimer - clampedDt);
-    if (input.closePressed) {
-      state.closeBufferTimer = state.tuning.closeBufferTime;
-    }
+    if (input.closePressed) state.closeBufferTimer = state.tuning.closeBufferTime;
     return;
   }
 
@@ -154,13 +159,11 @@ export function stepSimulation(state: SimState, input: InputState, rawDt: number
     state.tickCount += 1;
     updatePlayer(state, SCRATCH_INPUT, FIXED_DT);
     updateDoors(state, SCRATCH_INPUT, FIXED_DT);
-    updateActiveTrap(state, FIXED_DT);
+    updateActiveTrap(state, SCRATCH_INPUT, FIXED_DT);
     SCRATCH_INPUT.closePressed = false;
     SCRATCH_INPUT.shovePressed = false;
     state.accumulator -= FIXED_DT;
     steps += 1;
-    if (state.mode !== 'playing') {
-      break;
-    }
+    if (state.mode !== 'playing') break;
   }
 }

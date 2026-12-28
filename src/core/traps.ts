@@ -10,15 +10,23 @@ import {
   WET_SLIP_DURATION,
 } from './constants';
 import { pushEvent, triggerSquash } from './physics';
-import { clearTrap, createTrapState, nextRandom, pickZoneOneTrap } from './trap-director';
-import type { SimState, TrapKind } from './types';
+import {
+  clearTrap,
+  createTrapState,
+  getZoneForFloor,
+  nextRandom,
+  pickTrapForFloor,
+} from './trap-director';
+import { activateLateTrap, setupLateTrapTelegraph, updateLateTrap } from './traps-late';
+import type { InputState, SimState, TrapKind } from './types';
 
-export { clearTrap, createTrapState, nextRandom };
+export { clearTrap, createTrapState, getZoneForFloor, nextRandom };
 
 export function telegraphTrapForFloor(state: SimState): void {
   const trap = state.trap;
   clearTrap(trap);
-  const kind = pickZoneOneTrap(state);
+  state.buttonsSwapped = false;
+  const kind = pickTrapForFloor(state);
   trap.kind = kind;
   trap.telegraphed = true;
   state.lastTrapKind = kind;
@@ -35,6 +43,8 @@ export function telegraphTrapForFloor(state: SimState): void {
   } else if (kind === 'wet_floor') {
     trap.puddleHalfW = PUDDLE_HALF_W;
     trap.puddleHalfH = PUDDLE_HALF_H;
+  } else {
+    setupLateTrapTelegraph(state, kind);
   }
 
   pushEvent(state, 'trap_telegraph', 0.6, 0, -1, trap.laneX, 0.08);
@@ -42,11 +52,9 @@ export function telegraphTrapForFloor(state: SimState): void {
 
 export function activateTrap(state: SimState): void {
   const trap = state.trap;
-  if (trap.kind === 'none' || trap.blocked) {
-    return;
-  }
+  if (trap.kind === 'none' || trap.blocked) return;
   trap.active = true;
-  const escalation = 1 + Math.min(0.45, state.floor * 0.025);
+  const escalation = 1 + Math.min(0.45, state.floor * 0.012);
 
   if (trap.kind === 'shopping_cart') {
     trap.x = trap.laneX;
@@ -60,6 +68,8 @@ export function activateTrap(state: SimState): void {
     trap.x = trap.laneX;
     trap.y = 0.1;
     trap.guardReach = Math.max(trap.guardReach, 0.26);
+  } else {
+    activateLateTrap(state, escalation);
   }
 
   pushEvent(state, 'trap_spawn', 0.8, 0, 1, trap.x, 0.1);
@@ -67,7 +77,12 @@ export function activateTrap(state: SimState): void {
 
 export function tryBlockTrapOnEarlyClose(state: SimState): void {
   const trap = state.trap;
-  if (trap.kind === 'shopping_cart' || trap.kind === 'wet_floor') {
+  if (
+    trap.kind === 'shopping_cart' ||
+    trap.kind === 'wet_floor' ||
+    trap.kind === 'tray_volley' ||
+    trap.kind === 'pinball_bumper'
+  ) {
     if (!trap.active || trap.y < 0.22) {
       trap.blocked = true;
       trap.active = false;
@@ -103,9 +118,7 @@ export function tryGuardPryOpen(state: SimState): boolean {
 }
 
 export function triggerKnockout(state: SimState, cause: TrapKind): void {
-  if (state.mode !== 'playing') {
-    return;
-  }
+  if (state.mode !== 'playing') return;
   state.mode = 'knocked_out';
   state.knockoutTimer = 0;
   state.lastKoTrap = cause;
@@ -115,36 +128,32 @@ export function triggerKnockout(state: SimState, cause: TrapKind): void {
   pushEvent(state, 'player_ko', 1, 0, 1, state.player.x, state.player.y);
 }
 
-export function updateActiveTrap(state: SimState, dt: number): void {
+export function updateActiveTrap(state: SimState, input: InputState, dt: number): void {
   const trap = state.trap;
   const player = state.player;
   if (trap.guardPryFlash > 0) {
     trap.guardPryFlash = Math.max(0, trap.guardPryFlash - dt);
   }
-  if (!trap.active || trap.blocked || state.mode !== 'playing') {
-    return;
-  }
+  if (!trap.active || trap.blocked || state.mode !== 'playing') return;
 
-  const escalation = 1 + Math.min(0.42, state.floor * 0.022);
+  const escalation = 1 + Math.min(0.42, state.floor * 0.01);
   if (trap.kind === 'shopping_cart') {
     trap.y += trap.vy * dt;
-    const dist = Math.hypot(player.x - trap.x, player.y - trap.y);
-    if (dist < player.hitboxRadius + trap.radius * 0.76) {
+    if (
+      Math.hypot(player.x - trap.x, player.y - trap.y) <
+      player.hitboxRadius + trap.radius * 0.76
+    ) {
       triggerKnockout(state, 'shopping_cart');
     } else if (trap.y > 1.18) {
       trap.active = false;
     }
-    return;
-  }
-
-  if (trap.kind === 'wet_floor') {
+  } else if (trap.kind === 'wet_floor') {
     trap.y = Math.min(0.46, trap.y + trap.vy * dt);
-    const inX = Math.abs(player.x - trap.x) < trap.puddleHalfW;
-    const inY = Math.abs(player.y - trap.y) < trap.puddleHalfH;
-    if (inX && inY) {
-      if (state.wetSlipTimer <= 0.1) {
-        pushEvent(state, 'wet_slip', 0.55, 0, 1, player.x, player.y);
-      }
+    if (
+      Math.abs(player.x - trap.x) < trap.puddleHalfW &&
+      Math.abs(player.y - trap.y) < trap.puddleHalfH
+    ) {
+      if (state.wetSlipTimer <= 0.1) pushEvent(state, 'wet_slip', 0.55, 0, 1, player.x, player.y);
       state.wetSlipTimer = WET_SLIP_DURATION;
     }
     if (
@@ -155,15 +164,12 @@ export function updateActiveTrap(state: SimState, dt: number): void {
     ) {
       triggerKnockout(state, 'wet_floor');
     }
-    return;
-  }
-
-  if (trap.kind === 'security_guard') {
+  } else if (trap.kind === 'security_guard') {
     if (state.door.phase === 'open' || state.door.phase === 'peeking') {
       trap.guardReach = Math.min(1, trap.guardReach + GUARD_REACH_RATE * escalation * dt);
-      if (trap.guardReach >= 1) {
-        triggerKnockout(state, 'security_guard');
-      }
+      if (trap.guardReach >= 1) triggerKnockout(state, 'security_guard');
     }
+  } else {
+    updateLateTrap(state, input, dt, (cause) => triggerKnockout(state, cause));
   }
 }

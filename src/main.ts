@@ -51,7 +51,11 @@ async function boot(): Promise<void> {
   await soundManager.loadManifest();
   bridgeAdapter.reportLoadingProgress(75);
 
-  const sim = createSimState();
+  const params = new URLSearchParams(window.location.search);
+  const debugFloor =
+    params.get('debug') === '1' ? Number.parseInt(params.get('floor') ?? '1', 10) : 1;
+  const startFloor = Number.isFinite(debugFloor) ? debugFloor : 1;
+  const sim = createSimState(undefined, undefined, startFloor);
   const camera = createCameraShake(sim.tuning.traumaDecay);
   const particles = createParticlePool();
   const keyboard = createKeyboardInput();

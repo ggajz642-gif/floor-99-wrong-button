@@ -35,6 +35,14 @@ export function drainSimEvents(
     } else if (ev.kind === 'wet_slip') {
       audio.playSfx('wet_slip', 0.95);
       spawnParticleBurst(particles, ev.x, ev.y, 10, 'cyan', 0.72, 0, -0.2);
+    } else if (ev.kind === 'button_swap') {
+      audio.playSfx('alarm_buzz', 0.8);
+      spawnParticleBurst(particles, ev.x, ev.y, 10, 'cyan', 0.9, -0.3, 0);
+    } else if (ev.kind === 'brake_saved') {
+      audio.playSfx('door_slam', 1);
+      addCameraTrauma(camera, ev.intensity, ev.dirX, ev.dirY, state.tuning.traumaDecay);
+      spawnParticleBurst(particles, 0.5, 0.5, 22, 'gold', 1.35, 0, -0.2);
+      spawnParticleBurst(particles, 0.5, 0.5, 12, 'spark', 1.2, 0, -0.1);
     } else if (ev.kind === 'player_ko') {
       audio.playSfx('player_ko', 1);
       addCameraTrauma(camera, 0.95, 0, 1, state.tuning.traumaDecay);
